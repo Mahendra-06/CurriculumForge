@@ -21,6 +21,7 @@ from app.services.brief_service import draft_design_brief, refine_design_brief
 from app.services.chunking import extract_text_from_bytes
 from app.services.groq_client import GroqClient
 from app.services.retrieval_service import ingest_document, retrieve_for_course
+from app.services.vector_store import VectorStore, get_vector_store
 
 router = APIRouter(tags=["briefs"])
 
@@ -38,6 +39,7 @@ async def create_brief_draft(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
     groq_client: GroqClient = Depends(get_groq_client),
+    vector_store: VectorStore = Depends(get_vector_store),
 ) -> BriefDraftResponse:
     """Draft a complete AI DesignBrief from minimal Stage 1 inputs and optional syllabus."""
     content_type = request.headers.get("content-type", "")
@@ -70,6 +72,7 @@ async def create_brief_draft(
                         level=level,
                         license_name="uploaded by educator",
                         uploaded_by=current_user.id,
+                        vector_store=vector_store,
                     )
                 except Exception:
                     pass
@@ -90,6 +93,7 @@ async def create_brief_draft(
     retrieved = retrieve_for_course(
         db,
         {"title": req.title, "level": req.level, "industry_focus": req.description},
+        vector_store=vector_store,
     )
     return await draft_design_brief(
         req=req,
