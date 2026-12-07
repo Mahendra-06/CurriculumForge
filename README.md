@@ -34,6 +34,11 @@ curriculum-designer/
 └── .github/workflows/ci.yml  # CI pipeline
 ```
 
+- **3-Stage AI Design Brief Flow:**
+  1. **Stage 1 (Quick Brief):** Enter a course title (plus optional description, preset, or syllabus PDF/DOCX/TXT/URL).
+  2. **Stage 2 (AI Design Brief):** Review 7 grouped editable cards with provenance badges (`You`, `From syllabus`, `AI suggested`), field locking, per-field/per-card regeneration, clarifying questions, and a "Refine with a prompt" diff view.
+  3. **Stage 3 (Review & Generate):** Confirm the brief and launch the staged SSE curriculum generation pipeline.
+
 ## Local Setup
 
 ### 1. Environment Variables

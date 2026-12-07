@@ -14,6 +14,9 @@
 | --- | --- |
 | `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout` | Account & JWT session management |
 | `GET /auth/me` | Current authenticated user |
+| `POST /courses/brief/draft` | Draft AI DesignBrief from Stage 1 + optional syllabus |
+| `POST /courses/brief/refine` | Refine unlocked brief fields or regenerate a card/field |
+| `GET, PUT /courses/{id}/brief` | Fetch or save versioned DesignBrief |
 | `GET, POST /courses` | List/search/filter courses; create course |
 | `GET, PATCH, DELETE /courses/{id}` | Read, update, delete owned course |
 | `POST /courses/{id}/duplicate` | Duplicate course and latest version |

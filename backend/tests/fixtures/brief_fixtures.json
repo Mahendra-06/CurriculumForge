@@ -1,0 +1,11 @@
+{
+  "fixture_a": {
+    "title": "English",
+    "description": "Objectives: englich speaking. Target learners: english writing.",
+    "preset": "university",
+    "level": "beginner",
+    "duration_weeks": 12,
+    "hours_per_week": 6
+  },
+  "fixture_b_syllabus": "Course Code: 23CS4501B\nCourse Title: Artificial Intelligence\nProgramme: B.Tech CSE, Year III Sem I, Professional Elective-I\nCredits: 3, L-T-P: 3-0-0\nPrerequisites: Linear Algebra, Data Structures and Algorithms, Probability\nEvaluation: Internal 30%, End-Semester 70%\nCourse Outcomes:\nCO1 (L2): Understand intelligent agents and problem-solving search strategies.\nCO2 (L3): Apply informed search, adversarial search, and constraint satisfaction.\nCO3 (L3): Apply propositional and first-order logic for knowledge representation.\nCO4 (L4): Analyze probabilistic reasoning and machine learning decision trees.\nUnits:\nUnit I: Introduction to AI and Intelligent Agents (CO1)\nUnit II: Problem Solving and Heuristic Search (CO1, CO2)\nUnit III: Knowledge Representation and Logic (CO3)\nUnit IV: Reasoning Under Uncertainty and Decision Trees (CO4)\nUnit V: Machine Learning and Decision Trees Applications (CO4)\nTextbooks:\n1. Stuart Russell and Peter Norvig, Artificial Intelligence: A Modern Approach, 2nd Ed.\n2. Elaine Rich and Kevin Knight, Artificial Intelligence\nReferences:\nPoole & Mackworth; George Luger; Nils Nilsson; Saroj Kaushik\nE-Resources:\nhttps://ai.google\nSWAYAM NOC19 ME71\n"
+}
