@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 BloomLevel = Literal["remember", "understand", "apply", "analyze", "evaluate", "create"]
 AssessmentType = Literal["quiz", "assignment", "project", "exam", "presentation"]
@@ -24,6 +24,13 @@ class LearningOutcome(BaseModel):
     id: str
     statement: str
     bloom_level: BloomLevel = "apply"
+
+    @field_validator("bloom_level", mode="before")
+    @classmethod
+    def _normalize_bloom(cls, v: object) -> str:
+        s = str(v or "apply").strip().lower()
+        allowed = {"remember", "understand", "apply", "analyze", "evaluate", "create"}
+        return s if s in allowed else "apply"
 
 
 class UnitTopic(BaseModel):
@@ -60,6 +67,13 @@ class AssessmentItem(BaseModel):
     outcome_ids: list[str] = Field(default_factory=list)
     rubric_criteria: list[str] = Field(default_factory=list)
 
+    @field_validator("type", mode="before")
+    @classmethod
+    def _normalize_assessment_type(cls, v: object) -> str:
+        s = str(v or "assignment").strip().lower()
+        allowed = {"quiz", "assignment", "project", "exam", "presentation"}
+        return s if s in allowed else "assignment"
+
 
 class ExerciseOrProject(BaseModel):
     id: str
@@ -70,6 +84,12 @@ class ExerciseOrProject(BaseModel):
     skills_practised: list[str] = Field(default_factory=list)
     unit_ids: list[str] = Field(default_factory=list)
     estimated_hours: float = Field(gt=0)
+
+    @field_validator("kind", mode="before")
+    @classmethod
+    def _normalize_kind(cls, v: object) -> str:
+        s = str(v or "exercise").strip().lower()
+        return s if s in {"exercise", "project"} else "exercise"
 
 
 class IndustrySkill(BaseModel):
@@ -87,6 +107,19 @@ class LearningResource(BaseModel):
     library_source_id: str | None = None
     unit_ids: list[str] = Field(default_factory=list)
     is_model_suggestion: bool = True
+
+    @field_validator("type", mode="before")
+    @classmethod
+    def _normalize_resource_type(cls, v: object) -> str:
+        s = str(v or "documentation").strip().lower()
+        allowed = {"book", "article", "video", "documentation", "standard"}
+        if s in allowed:
+            return s
+        if "book" in s or "textbook" in s:
+            return "book"
+        if "video" in s or "lecture" in s:
+            return "video"
+        return "documentation"
 
 
 class CurriculumContent(BaseModel):
