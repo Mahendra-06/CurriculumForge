@@ -4,6 +4,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.auth import router as auth_router
+from app.api.briefs import router as briefs_router
 from app.api.courses import router as courses_router
 from app.api.export_share import router as export_share_router
 from app.api.generation import router as generation_router
@@ -51,6 +52,7 @@ def create_app() -> FastAPI:
 
     app.include_router(health_router, prefix="/api/v1")
     app.include_router(auth_router, prefix="/api/v1")
+    app.include_router(briefs_router, prefix="/api/v1")
     app.include_router(courses_router, prefix="/api/v1")
     app.include_router(generation_router, prefix="/api/v1")
     app.include_router(versions_router, prefix="/api/v1")
