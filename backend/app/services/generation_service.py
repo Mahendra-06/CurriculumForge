@@ -23,6 +23,12 @@ from app.prompts.curriculum_prompts import (
 from app.schemas.curriculum import CurriculumContent
 from app.services.curriculum_validator import check_curriculum_consistency
 from app.services.groq_client import GroqClient
+from app.services.metrics import (
+    CURRICULUM_GENERATION_LATENCY_SECONDS,
+    CURRICULUM_GENERATIONS_TOTAL,
+    LLM_TOKENS_TOTAL,
+)
+from app.services.mlflow_tracker import log_generation_run
 
 logger = logging.getLogger(__name__)
 
@@ -409,6 +415,28 @@ async def run_generation_pipeline(
             version_id = version.id
 
         _update_run("completed", "completed", version_id=version_id)
+        total_latency_ms = int((time.perf_counter() - pipeline_start) * 1000)
+        CURRICULUM_GENERATIONS_TOTAL.labels(status="completed", level=course_data["level"]).inc()
+        CURRICULUM_GENERATION_LATENCY_SECONDS.observe(total_latency_ms / 1000.0)
+        LLM_TOKENS_TOTAL.labels(direction="in", model=strong_model).inc(total_tokens_in)
+        LLM_TOKENS_TOTAL.labels(direction="out", model=strong_model).inc(total_tokens_out)
+        log_generation_run(
+            run_id=run_id,
+            course_id=course_id,
+            course_title=course_data["title"],
+            level=course_data["level"],
+            duration_weeks=course_data["duration_weeks"],
+            model=strong_model,
+            prompt_version=PROMPT_VERSION,
+            tokens_in=total_tokens_in,
+            tokens_out=total_tokens_out,
+            latency_ms=total_latency_ms,
+            consistency_valid=report.valid,
+            issues_count=len(report.issues),
+            status="completed",
+            units_count=len(curriculum.units),
+            outcomes_count=len(curriculum.outcomes),
+        )
         await _publish_event(
             run_id,
             {
@@ -426,4 +454,20 @@ async def run_generation_pipeline(
                 course_obj.status = "draft"
                 db.commit()
         _update_run("failed", "failed", error=str(exc))
+        CURRICULUM_GENERATIONS_TOTAL.labels(status="failed", level="unknown").inc()
+        log_generation_run(
+            run_id=run_id,
+            course_id=course_id,
+            course_title="",
+            level="unknown",
+            duration_weeks=0,
+            model=strong_model,
+            prompt_version=PROMPT_VERSION,
+            tokens_in=total_tokens_in,
+            tokens_out=total_tokens_out,
+            latency_ms=int((time.perf_counter() - pipeline_start) * 1000),
+            consistency_valid=False,
+            issues_count=1,
+            status="failed",
+        )
         await _publish_event(run_id, {"event": "failed", "stage": "failed", "error": str(exc)})

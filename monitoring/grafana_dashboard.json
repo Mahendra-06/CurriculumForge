@@ -1,0 +1,69 @@
+{
+  "title": "CurriculumForge — FastAPI & Groq AI Monitoring",
+  "uid": "curriculum-forge-monitoring",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "HTTP Requests / sec",
+      "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+      "targets": [
+        {
+          "expr": "sum(rate(http_requests_total[1m])) by (status)",
+          "legendFormat": "{{status}}"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Curriculum Generations (Completed vs Failed)",
+      "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
+      "targets": [
+        {
+          "expr": "sum(increase(curriculum_generations_total[15m])) by (status, level)",
+          "legendFormat": "{{status}} ({{level}})"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Generation Latency p95 (seconds)",
+      "gridPos": { "x": 0, "y": 8, "w": 12, "h": 8 },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum(rate(curriculum_generation_latency_seconds_bucket[5m])) by (le))",
+          "legendFormat": "p95 latency"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Groq LLM Tokens Consumed",
+      "gridPos": { "x": 12, "y": 8, "w": 12, "h": 8 },
+      "targets": [
+        {
+          "expr": "sum(rate(curriculum_llm_tokens_total[5m])) by (direction, model)",
+          "legendFormat": "{{direction}} - {{model}}"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "AI Design Brief Drafts (by Preset & Fallback)",
+      "gridPos": { "x": 0, "y": 16, "w": 24, "h": 6 },
+      "targets": [
+        {
+          "expr": "sum(curriculum_brief_drafts_total) by (preset, fallback_used)",
+          "legendFormat": "{{preset}} (fallback={{fallback_used}})"
+        }
+      ]
+    }
+  ]
+}

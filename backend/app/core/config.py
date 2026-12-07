@@ -30,6 +30,10 @@ class Settings(BaseSettings):
     daily_generations_per_user: int = 50
     daily_regenerations_per_user: int = 100
 
+    mlflow_enabled: bool = True
+    mlflow_tracking_uri: str = "file:./data/mlruns"
+    mlflow_experiment_name: str = "curriculum-forge"
+
     model_config = SettingsConfigDict(
         env_file=(".env", "../.env"),
         env_file_encoding="utf-8",

@@ -14,6 +14,7 @@ from app.api.versions import router as versions_router
 from app.core.config import get_settings
 from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging, request_id_ctx
+from app.services.metrics import setup_metrics
 
 settings = get_settings()
 configure_logging()
@@ -58,6 +59,7 @@ def create_app() -> FastAPI:
     app.include_router(versions_router, prefix="/api/v1")
     app.include_router(library_router, prefix="/api/v1")
     app.include_router(export_share_router, prefix="/api/v1")
+    setup_metrics(app)
     return app
 
 

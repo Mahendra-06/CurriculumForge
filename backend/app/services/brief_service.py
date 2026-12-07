@@ -5,6 +5,7 @@ from typing import Any
 
 from app.core.config import get_settings
 from app.prompts.brief_prompts import (
+    BRIEF_PROMPT_VERSION,
     BRIEF_SYSTEM_GUARDRAIL,
     build_brief_draft_prompt,
     build_brief_refine_prompt,
@@ -29,6 +30,8 @@ from app.schemas.brief import (
 )
 from app.services.brief_validator import validate_design_brief
 from app.services.groq_client import GroqClient
+from app.services.metrics import BRIEF_DRAFTS_TOTAL, LLM_TOKENS_TOTAL
+from app.services.mlflow_tracker import log_brief_draft_run
 
 # In-memory cache for identical draft requests
 _draft_cache: dict[str, BriefDraftResponse] = {}
@@ -508,6 +511,23 @@ async def draft_design_brief(
 
     warnings = validate_design_brief(brief)
     latency_ms = int((time.perf_counter() - start) * 1000)
+
+    BRIEF_DRAFTS_TOTAL.labels(preset=req.preset, fallback_used=str(fallback_used).lower()).inc()
+    LLM_TOKENS_TOTAL.labels(direction="in", model=settings.groq_fast_model).inc(tokens_in)
+    LLM_TOKENS_TOTAL.labels(direction="out", model=settings.groq_fast_model).inc(tokens_out)
+    log_brief_draft_run(
+        title=req.title,
+        preset=req.preset,
+        level=req.level,
+        duration_weeks=req.duration_weeks,
+        model=settings.groq_fast_model,
+        prompt_version=BRIEF_PROMPT_VERSION,
+        tokens_in=tokens_in,
+        tokens_out=tokens_out,
+        latency_ms=latency_ms,
+        fallback_used=fallback_used,
+        warnings_count=len(warnings),
+    )
 
     response = BriefDraftResponse(
         brief=brief,
