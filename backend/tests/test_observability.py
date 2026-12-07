@@ -7,7 +7,6 @@ from app.services.mlflow_tracker import log_brief_draft_run
 
 
 def test_prometheus_metrics_endpoint(client: TestClient) -> None:
-    # Hit health first to generate an HTTP request metric
     health = client.get("/api/v1/health")
     assert health.status_code == 200
 
@@ -21,9 +20,9 @@ def test_prometheus_metrics_endpoint(client: TestClient) -> None:
 
 
 def test_mlflow_brief_logging(tmp_path: Path, monkeypatch) -> None:
-    mlruns_dir = tmp_path / "mlruns"
+    mlflow_db = tmp_path / "mlflow.db"
     monkeypatch.setenv("MLFLOW_ENABLED", "true")
-    monkeypatch.setenv("MLFLOW_TRACKING_URI", mlruns_dir.as_uri())
+    monkeypatch.setenv("MLFLOW_TRACKING_URI", f"sqlite:///{mlflow_db.as_posix()}")
     get_settings.cache_clear()
 
     try:
@@ -40,6 +39,6 @@ def test_mlflow_brief_logging(tmp_path: Path, monkeypatch) -> None:
             fallback_used=False,
             warnings_count=0,
         )
-        assert mlruns_dir.exists()
+        assert mlflow_db.exists()
     finally:
         get_settings.cache_clear()

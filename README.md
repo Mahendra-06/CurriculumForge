@@ -70,7 +70,7 @@ Open `http://localhost:5173` in your browser.
 - **MLflow UI:**
   ```powershell
   cd curriculum-designer\backend
-  .\.venv\Scripts\python.exe -m mlflow ui --backend-store-uri ./data/mlruns --port 5000
+  .\.venv\Scripts\python.exe -m mlflow ui --backend-store-uri sqlite:///./data/mlflow.db --port 5000
   ```
 - **Prometheus:** Point Prometheus to [monitoring/prometheus.yml](file:///d:/PROJECTS/Generative_ai/curriculum-designer/monitoring/prometheus.yml) to scrape `http://127.0.0.1:8000/metrics`.
 - **Grafana:** Import [monitoring/grafana_dashboard.json](file:///d:/PROJECTS/Generative_ai/curriculum-designer/monitoring/grafana_dashboard.json) with Prometheus as the data source.

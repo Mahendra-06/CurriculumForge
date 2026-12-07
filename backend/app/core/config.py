@@ -31,7 +31,7 @@ class Settings(BaseSettings):
     daily_regenerations_per_user: int = 100
 
     mlflow_enabled: bool = True
-    mlflow_tracking_uri: str = "file:./data/mlruns"
+    mlflow_tracking_uri: str = "sqlite:///./data/mlflow.db"
     mlflow_experiment_name: str = "curriculum-forge"
 
     model_config = SettingsConfigDict(

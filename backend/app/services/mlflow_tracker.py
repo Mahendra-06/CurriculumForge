@@ -8,6 +8,10 @@ logger = logging.getLogger(__name__)
 
 
 def _resolve_tracking_uri(raw_uri: str) -> str:
+    if raw_uri.startswith("sqlite:///"):
+        db_path = Path(raw_uri.removeprefix("sqlite:///")).resolve()
+        db_path.parent.mkdir(parents=True, exist_ok=True)
+        return f"sqlite:///{db_path.as_posix()}"
     if raw_uri.startswith("file:./") or raw_uri.startswith("file:."):
         rel = raw_uri.removeprefix("file:")
         path = Path(rel).resolve()
