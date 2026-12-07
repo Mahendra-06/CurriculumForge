@@ -1,5 +1,6 @@
 from app.models.entities import (
     Course,
+    CourseBrief,
     CurriculumVersion,
     Feedback,
     GenerationRun,
@@ -14,6 +15,7 @@ __all__ = [
     "User",
     "RefreshToken",
     "Course",
+    "CourseBrief",
     "CurriculumVersion",
     "GenerationRun",
     "ReferenceDocument",

@@ -71,6 +71,9 @@ class Course(Base):
     audience: Mapped[str] = mapped_column(Text, nullable=False)
     objectives: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
     industry_focus: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    preset: Mapped[str] = mapped_column(String(32), nullable=False, default="university")
+    course_code: Mapped[str] = mapped_column(String(64), nullable=False, default="")
+    programme: Mapped[str] = mapped_column(String(120), nullable=False, default="")
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="draft")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
@@ -83,6 +86,9 @@ class Course(Base):
     )
     share_links: Mapped[list["ShareLink"]] = relationship(
         back_populates="course", cascade="all, delete-orphan"
+    )
+    briefs: Mapped[list["CourseBrief"]] = relationship(
+        back_populates="course", cascade="all, delete-orphan", order_by="CourseBrief.version"
     )
 
 
@@ -208,3 +214,24 @@ class Feedback(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
     version: Mapped["CurriculumVersion"] = relationship(back_populates="feedback_items")
+
+
+class CourseBrief(Base):
+    __tablename__ = "course_briefs"
+    __table_args__ = (
+        Index("ix_course_briefs_course_version", "course_id", "version"),
+        UniqueConstraint("course_id", "version", name="uq_course_brief_version"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    course_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("courses.id", ondelete="CASCADE"), nullable=False
+    )
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    brief_json: Mapped[dict] = mapped_column(JSON, nullable=False)
+    preset: Mapped[str] = mapped_column(String(32), nullable=False, default="university")
+    course_code: Mapped[str] = mapped_column(String(64), nullable=False, default="")
+    programme: Mapped[str] = mapped_column(String(120), nullable=False, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    course: Mapped["Course"] = relationship(back_populates="briefs")
