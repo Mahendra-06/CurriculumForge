@@ -9,6 +9,7 @@ def check_curriculum_consistency(
     curriculum: CurriculumContent,
     expected_weeks: int,
     expected_hours_per_week: int,
+    expected_unit_titles: list[str] | None = None,
 ) -> ConsistencyReport:
     """Run programmatic structural and coverage checks on a curriculum."""
     issues: list[ConsistencyIssue] = []
@@ -136,6 +137,22 @@ def check_curriculum_consistency(
                 message=f"Assessment weights sum to {total_weight:.1f}%, expected 100%.",
             )
         )
+
+    # 8. Locked/extracted unit titles and order check
+    if expected_unit_titles:
+        actual_titles = [u.title.strip().lower() for u in curriculum.units]
+        expected_lower = [t.strip().lower() for t in expected_unit_titles]
+        if actual_titles != expected_lower:
+            issues.append(
+                ConsistencyIssue(
+                    section="units",
+                    severity="error",
+                    message=(
+                        "Locked or extracted unit titles/order were altered. "
+                        f"Expected {expected_unit_titles}, got {[u.title for u in curriculum.units]}."
+                    ),
+                )
+            )
 
     has_errors = any(issue.severity == "error" for issue in issues)
     return ConsistencyReport(valid=not has_errors, issues=issues)

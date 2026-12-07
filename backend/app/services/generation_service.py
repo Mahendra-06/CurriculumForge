@@ -92,6 +92,42 @@ def schedule_generation_run(
     return task
 
 
+def _extract_brief_constraints(brief_json: dict[str, Any] | None) -> dict[str, Any]:
+    """Extract binding constraints, locked/extracted units, and AI-inferred assumptions."""
+    if not brief_json:
+        return {
+            "assumptions": [],
+            "locked_unit_titles": None,
+            "brief_summary": None,
+            "educator_resources": [],
+        }
+
+    assumptions: list[str] = []
+    for card_name in ("identity", "credits_hours", "learners", "outcomes_section", "evaluation"):
+        card = brief_json.get(card_name) or {}
+        for field_name, field_obj in card.items():
+            if isinstance(field_obj, dict) and field_obj.get("source") == "ai_inferred":
+                assumptions.append(f"{card_name}.{field_name}: {field_obj.get('value')}")
+
+    units_field = brief_json.get("units") or {}
+    locked_unit_titles: list[str] | None = None
+    if units_field.get("locked") or units_field.get("source") == "extracted":
+        locked_unit_titles = [u["title"] for u in units_field.get("value", []) if u.get("title")]
+
+    educator_resources = [
+        r
+        for r in (brief_json.get("resources") or {}).get("value", [])
+        if r.get("source_type") == "provided_by_educator"
+    ]
+
+    return {
+        "assumptions": assumptions,
+        "locked_unit_titles": locked_unit_titles,
+        "brief_summary": brief_json,
+        "educator_resources": educator_resources,
+    }
+
+
 async def run_generation_pipeline(
     *,
     run_id: str,
@@ -102,7 +138,7 @@ async def run_generation_pipeline(
     retrieval_fn: Callable[[Session, dict[str, Any]], list[dict[str, Any]]] | None = None,
 ) -> None:
     """Execute the staged curriculum generation pipeline and persist the result."""
-    from app.models import Course, CurriculumVersion, GenerationRun
+    from app.models import Course, CourseBrief, CurriculumVersion, GenerationRun
 
     settings = get_settings()
     fast_model = settings.groq_fast_model
@@ -144,6 +180,14 @@ async def run_generation_pipeline(
                 await _publish_event(run_id, {"event": "failed", "error": "Course not found"})
                 return
             course_data = _course_to_prompt_dict(course)
+            latest_brief = db.scalar(
+                select(CourseBrief)
+                .where(CourseBrief.course_id == course_id)
+                .order_by(CourseBrief.version.desc())
+            )
+            brief_constraints = _extract_brief_constraints(latest_brief.brief_json if latest_brief else None)
+            if brief_constraints["brief_summary"]:
+                course_data["design_brief"] = brief_constraints["brief_summary"]
             course.status = "generating"
             db.commit()
 
@@ -279,10 +323,37 @@ async def run_generation_pipeline(
         )
 
         curriculum = CurriculumContent.model_validate(assembled)
+        # Ensure AI-inferred assumptions and educator-provided resources are preserved
+        if brief_constraints["assumptions"]:
+            existing_notes = set(curriculum.overview.notes)
+            for note in brief_constraints["assumptions"]:
+                label = f"AI-inferred assumption — {note}"
+                if label not in existing_notes:
+                    curriculum.overview.notes.append(label)
+
+        if brief_constraints["educator_resources"]:
+            existing_res_titles = {r.title.strip().lower() for r in curriculum.resources}
+            from app.schemas.curriculum import LearningResource
+
+            for ed_res in brief_constraints["educator_resources"]:
+                if ed_res["title"].strip().lower() not in existing_res_titles:
+                    curriculum.resources.insert(
+                        0,
+                        LearningResource(
+                            title=f"{ed_res['title']} (provided by educator)",
+                            type="book" if ed_res.get("kind") == "textbook" else "documentation",
+                            link=ed_res.get("author_or_url") or None,
+                            library_source_id=ed_res.get("library_source_id"),
+                            unit_ids=[curriculum.units[0].id] if curriculum.units else [],
+                            is_model_suggestion=False,
+                        ),
+                    )
+
         report = check_curriculum_consistency(
             curriculum,
             expected_weeks=course_data["duration_weeks"],
             expected_hours_per_week=course_data["hours_per_week"],
+            expected_unit_titles=brief_constraints["locked_unit_titles"],
         )
 
         if not report.valid:
