@@ -120,10 +120,24 @@ def _extract_brief_constraints(brief_json: dict[str, Any] | None) -> dict[str, A
         if r.get("source_type") == "provided_by_educator"
     ]
 
+    compact_brief = {
+        "preset": brief_json.get("preset"),
+        "course_code": (brief_json.get("identity") or {}).get("course_code", {}).get("value"),
+        "programme": (brief_json.get("identity") or {}).get("programme", {}).get("value"),
+        "prerequisites": (brief_json.get("learners") or {}).get("prerequisites", {}).get("value", []),
+        "target_skills": (brief_json.get("outcomes_section") or {}).get("target_skills", {}).get("value", []),
+        "unit_skeleton": units_field.get("value", []),
+        "units_locked": bool(locked_unit_titles),
+        "evaluation": {
+            "internal_weight": (brief_json.get("evaluation") or {}).get("internal_weight", {}).get("value"),
+            "external_weight": (brief_json.get("evaluation") or {}).get("external_weight", {}).get("value"),
+        },
+    }
+
     return {
         "assumptions": assumptions,
         "locked_unit_titles": locked_unit_titles,
-        "brief_summary": brief_json,
+        "brief_summary": compact_brief,
         "educator_resources": educator_resources,
     }
 

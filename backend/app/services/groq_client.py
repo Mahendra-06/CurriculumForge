@@ -53,9 +53,10 @@ class GroqClient:
             "Authorization": f"Bearer {self.api_key}",
             "Content-Type": "application/json",
         }
-        payload = {
+        payload: dict[str, Any] = {
             "model": model,
             "temperature": temperature,
+            "max_tokens": 4096,
             "response_format": {"type": "json_object"},
             "messages": [
                 {"role": "system", "content": system_prompt},
@@ -71,6 +72,12 @@ class GroqClient:
                     resp = await client.post(url, headers=headers, json=payload)
 
                 latency_ms = int((time.perf_counter() - start) * 1000)
+
+                if resp.status_code == 400 and "json_validate_failed" in resp.text and "response_format" in payload:
+                    logger.warning("Groq json_validate_failed on %s; retrying without response_format", model)
+                    payload.pop("response_format", None)
+                    last_error = AppError("groq_json_validate_failed", resp.text[:300], status_code=502)
+                    continue
 
                 if resp.status_code == 429 or resp.status_code >= 500:
                     wait_s = min(2**attempt, 8)

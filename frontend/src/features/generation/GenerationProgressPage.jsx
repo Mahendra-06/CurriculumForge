@@ -116,9 +116,9 @@ export function GenerationProgressPage() {
         </ul>
 
         {error && (
-          <div role="alert" className="mt-4 flex items-center gap-2 rounded-lg bg-rose-50 p-3 text-sm text-rose-800 dark:bg-rose-950/60 dark:text-rose-200">
-            <XCircle className="h-4 w-4 shrink-0" />
-            <span>{error}</span>
+          <div role="alert" className="mt-4 flex items-start gap-2 rounded-lg bg-rose-50 p-3 text-sm text-rose-800 break-words overflow-hidden dark:bg-rose-950/60 dark:text-rose-200">
+            <XCircle className="h-4 w-4 shrink-0 mt-0.5" />
+            <span className="min-w-0 break-all">{error}</span>
           </div>
         )}
 
