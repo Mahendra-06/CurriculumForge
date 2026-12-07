@@ -1,179 +1,273 @@
 import { useEffect, useState } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, ArrowRight, Plus, Sparkles, X } from "lucide-react";
-import { apiFetch, ApiError } from "../../api/client";
+import { Loader2, Sparkles, Upload } from "lucide-react";
+import { apiFetch, ApiError, getApiBase, getStoredTokens } from "../../api/client";
 import { useToast } from "../../components/ToastContext";
+import { useAuth } from "../auth/AuthContext";
+import { DesignBriefStage } from "./DesignBriefStage";
 
-const DRAFT_KEY = "cf_new_course_draft";
+const PRESETS = [
+  { id: "university", label: "University course", weeks: 16, hours: 3 },
+  { id: "corporate", label: "Corporate training", weeks: 4, hours: 6 },
+  { id: "bootcamp", label: "Skills bootcamp", weeks: 12, hours: 10 },
+  { id: "school", label: "School", weeks: 12, hours: 4 },
+];
 
-const INITIAL_STATE = {
-  title: "",
-  level: "intermediate",
-  duration_weeks: 12,
-  hours_per_week: 6,
-  audience: "",
-  objectives: [""],
-  industry_focus: "",
-};
+const DRAFT_MESSAGES = [
+  "Fixing spelling and normalizing requirements...",
+  "Inferring learning outcomes and prerequisites...",
+  "Proposing units, evaluation split, and resources...",
+];
+
+const stage1Schema = z.object({
+  title: z.string().trim().min(2, "Course title must be at least 2 characters"),
+  description: z.string().max(3000).optional().default(""),
+  preset: z.enum(["university", "corporate", "bootcamp", "school"]).default("university"),
+  level: z.enum(["beginner", "intermediate", "advanced"]).default("intermediate"),
+  duration_weeks: z.coerce.number().int().min(1, "Min 1 week").max(52, "Max 52 weeks"),
+  hours_per_week: z.coerce.number().int().min(1, "Min 1 hr/wk").max(60, "Max 60 hrs/wk"),
+  syllabus_text: z.string().max(30000).optional().default(""),
+  syllabus_url: z.string().max(1024).optional().default(""),
+});
 
 export function NewCoursePage() {
-  const [step, setStep] = useState(1);
-  const [form, setForm] = useState(() => {
-    try {
-      const saved = localStorage.getItem(DRAFT_KEY);
-      return saved ? { ...INITIAL_STATE, ...JSON.parse(saved) } : INITIAL_STATE;
-    } catch {
-      return INITIAL_STATE;
-    }
-  });
+  const { user } = useAuth();
+  const draftStorageKey = `cf_brief_draft_${user?.id || "anon"}`;
+
+  const [stage, setStage] = useState(1);
+  const [syllabusFile, setSyllabusFile] = useState(null);
+  const [drafting, setDrafting] = useState(false);
+  const [draftMsgIdx, setDraftMsgIdx] = useState(0);
+  const [draftError, setDraftError] = useState(null);
+  const [brief, setBrief] = useState(null);
+  const [questions, setQuestions] = useState([]);
+  const [warnings, setWarnings] = useState([]);
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState(null);
+
   const navigate = useNavigate();
   const { showToast } = useToast();
 
+  const savedDraft = (() => {
+    try {
+      const raw = localStorage.getItem(draftStorageKey);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  })();
+
+  const form = useForm({
+    resolver: zodResolver(stage1Schema),
+    mode: "onBlur",
+    defaultValues: savedDraft?.stage1 || {
+      title: "",
+      description: "",
+      preset: "university",
+      level: "intermediate",
+      duration_weeks: 12,
+      hours_per_week: 4,
+      syllabus_text: "",
+      syllabus_url: "",
+    },
+  });
+
   useEffect(() => {
-    localStorage.setItem(DRAFT_KEY, JSON.stringify(form));
-  }, [form]);
+    if (savedDraft?.brief && !brief) {
+      setBrief(savedDraft.brief);
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const validateStep = (s) => {
-    if (s === 1) {
-      if (form.title.trim().length < 3) return "Course title must be at least 3 characters.";
-      if (form.duration_weeks < 1 || form.duration_weeks > 52) return "Duration must be 1 to 52 weeks.";
-      if (form.hours_per_week < 1 || form.hours_per_week > 60) return "Hours per week must be 1 to 60.";
-    }
-    if (s === 2) {
-      if (form.audience.trim().length < 3) return "Target learners description is required.";
-    }
-    if (s === 3) {
-      const validObjs = form.objectives.filter((o) => o.trim().length > 0);
-      if (validObjs.length === 0) return "Add at least one learning objective.";
-    }
-    return null;
+  const watchedStage1 = form.watch();
+  useEffect(() => {
+    localStorage.setItem(draftStorageKey, JSON.stringify({ stage1: watchedStage1, brief }));
+  }, [watchedStage1, brief, draftStorageKey]);
+
+  useEffect(() => {
+    if (!drafting) return;
+    const timer = setInterval(() => {
+      setDraftMsgIdx((i) => (i + 1) % DRAFT_MESSAGES.length);
+    }, 1800);
+    return () => clearInterval(timer);
+  }, [drafting]);
+
+  const applyPreset = (p) => {
+    form.setValue("preset", p.id);
+    form.setValue("duration_weeks", p.weeks);
+    form.setValue("hours_per_week", p.hours);
   };
 
-  const handleNext = () => {
-    const err = validateStep(step);
-    if (err) {
-      setError(err);
-      return;
+  const handleDraftBrief = async (values) => {
+    setDraftError(null);
+    setDrafting(true);
+    try {
+      let data;
+      if (syllabusFile) {
+        const fd = new FormData();
+        fd.append("title", values.title);
+        fd.append("description", values.description || "");
+        fd.append("preset", values.preset);
+        fd.append("level", values.level);
+        fd.append("duration_weeks", String(values.duration_weeks));
+        fd.append("hours_per_week", String(values.hours_per_week));
+        fd.append("syllabus_text", values.syllabus_text || "");
+        fd.append("syllabus_url", values.syllabus_url || "");
+        fd.append("syllabus_file", syllabusFile);
+        const { access } = getStoredTokens();
+        const res = await fetch(`${getApiBase()}/courses/brief/draft`, {
+          method: "POST",
+          headers: access ? { Authorization: `Bearer ${access}` } : {},
+          body: fd,
+        });
+        if (!res.ok) throw new Error("Failed to draft brief");
+        data = await res.json();
+      } else {
+        data = await apiFetch("/courses/brief/draft", {
+          method: "POST",
+          body: JSON.stringify(values),
+        });
+      }
+      setBrief(data.brief);
+      setQuestions(data.clarifying_questions || []);
+      setWarnings(data.warnings || []);
+      if (data.fallback_used) {
+        showToast("AI was unavailable; loaded preset defaults so you can continue.", "info");
+      }
+      setStage(2);
+    } catch (err) {
+      setDraftError(err instanceof ApiError ? err.message : "Could not draft brief. Please retry.");
+    } finally {
+      setDrafting(false);
     }
-    setError(null);
-    setStep((prev) => Math.min(4, prev + 1));
   };
 
-  const handleGenerate = async () => {
-    const cleanObjectives = form.objectives.map((o) => o.trim()).filter(Boolean);
-    if (cleanObjectives.length === 0) {
-      setError("Add at least one learning objective.");
-      return;
-    }
-    setError(null);
+  const handleGenerateCurriculum = async () => {
+    if (!brief) return;
     setSubmitting(true);
     try {
+      const s1 = form.getValues();
       const course = await apiFetch("/courses", {
         method: "POST",
-        body: JSON.stringify({ ...form, objectives: cleanObjectives }),
+        body: JSON.stringify({
+          title: brief.identity.normalized_title.value,
+          level: s1.level,
+          duration_weeks: brief.credits_hours.duration_weeks.value,
+          hours_per_week: brief.credits_hours.hours_per_week.value,
+          audience: brief.learners.target_learners.value,
+          objectives: brief.outcomes_section.objectives.value.length
+            ? brief.outcomes_section.objectives.value
+            : [`Master ${brief.identity.normalized_title.value}`],
+          industry_focus: brief.outcomes_section.industry_focus.value,
+        }),
+      });
+      await apiFetch(`/courses/${course.id}/brief`, {
+        method: "PUT",
+        body: JSON.stringify({ brief }),
       });
       const run = await apiFetch(`/courses/${course.id}/generate`, { method: "POST" });
-      localStorage.removeItem(DRAFT_KEY);
+      localStorage.removeItem(draftStorageKey);
       showToast("Generation started!", "success");
       navigate(`/courses/${course.id}/generate/${run.run_id}`);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Failed to start generation");
+      showToast(err instanceof ApiError ? err.message : "Failed to start generation", "error");
       setSubmitting(false);
     }
   };
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
+    <div className="mx-auto max-w-5xl space-y-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Design a New Curriculum</h1>
         <p className="text-sm text-slate-600 dark:text-slate-400">
-          Step {step} of 4 — your draft is saved automatically.
+          Stage {stage} of 3 —{" "}
+          {stage === 1
+            ? "Quick brief (enter a title and let AI draft the rest)"
+            : stage === 2
+              ? "Review & refine the AI Design Brief"
+              : "Final review & generate curriculum"}
         </p>
       </div>
 
-      <div className="flex gap-2" aria-label="Form progress">
-        {[1, 2, 3, 4].map((n) => (
+      <div className="flex gap-2" aria-label="Wizard progress">
+        {[1, 2, 3].map((n) => (
           <div
             key={n}
             className={`h-2 flex-1 rounded-full ${
-              n <= step ? "bg-indigo-600" : "bg-slate-200 dark:bg-slate-800"
+              n <= stage ? "bg-indigo-600" : "bg-slate-200 dark:bg-slate-800"
             }`}
           />
         ))}
       </div>
 
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900">
-        {error && (
-          <div
-            role="alert"
-            className="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-200"
-          >
-            {error}
-          </div>
-        )}
-
-        {step === 1 && (
-          <div className="space-y-4">
-            <h2 className="text-lg font-semibold">1. Course Basics</h2>
-            <div>
-              <label htmlFor="course-title" className="block text-sm font-medium">
-                Course title
-              </label>
-              <input
-                id="course-title"
-                type="text"
-                value={form.title}
-                onChange={(e) => setForm({ ...form, title: e.target.value })}
-                placeholder="e.g., Applied Machine Learning for Software Engineers"
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
-              />
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label htmlFor="course-weeks" className="block text-sm font-medium">
-                  Duration (weeks)
-                </label>
-                <input
-                  id="course-weeks"
-                  type="number"
-                  min={1}
-                  max={52}
-                  value={form.duration_weeks}
-                  onChange={(e) => setForm({ ...form, duration_weeks: Number(e.target.value) })}
-                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
-                />
-              </div>
-              <div>
-                <label htmlFor="course-hours" className="block text-sm font-medium">
-                  Hours per week
-                </label>
-                <input
-                  id="course-hours"
-                  type="number"
-                  min={1}
-                  max={60}
-                  value={form.hours_per_week}
-                  onChange={(e) => setForm({ ...form, hours_per_week: Number(e.target.value) })}
-                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
-                />
-              </div>
+      {stage === 1 && (
+        <form
+          onSubmit={form.handleSubmit(handleDraftBrief)}
+          className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-5 dark:border-slate-800 dark:bg-slate-900"
+        >
+          <div>
+            <span className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
+              Preset (optional)
+            </span>
+            <div className="flex flex-wrap gap-2">
+              {PRESETS.map((p) => {
+                const active = watchedStage1.preset === p.id;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => applyPreset(p)}
+                    className={`rounded-full px-3.5 py-1.5 text-xs font-medium border transition ${
+                      active
+                        ? "border-indigo-600 bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300"
+                        : "border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                    }`}
+                  >
+                    {p.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
-        )}
 
-        {step === 2 && (
-          <div className="space-y-4">
-            <h2 className="text-lg font-semibold">2. Target Learners & Level</h2>
+          <div>
+            <label htmlFor="course-title" className="block text-sm font-medium">
+              Course title <span className="text-rose-600">*</span>
+            </label>
+            <input
+              id="course-title"
+              type="text"
+              {...form.register("title")}
+              placeholder="e.g., Spoken English for Engineering Students"
+              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
+            />
+            {form.formState.errors.title && (
+              <p className="mt-1 text-xs text-rose-600">{form.formState.errors.title.message}</p>
+            )}
+          </div>
+
+          <div>
+            <label htmlFor="course-desc" className="block text-sm font-medium">
+              Describe the course in your own words (optional)
+            </label>
+            <textarea
+              id="course-desc"
+              rows={3}
+              {...form.register("description")}
+              placeholder="e.g., Focus on technical interviews, presentations, and workplace communication"
+              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
+            />
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-3">
             <div>
               <label htmlFor="course-level" className="block text-sm font-medium">
-                Academic level
+                Level
               </label>
               <select
                 id="course-level"
-                value={form.level}
-                onChange={(e) => setForm({ ...form, level: e.target.value })}
+                {...form.register("level")}
                 className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
               >
                 <option value="beginner">Beginner</option>
@@ -182,147 +276,186 @@ export function NewCoursePage() {
               </select>
             </div>
             <div>
-              <label htmlFor="course-audience" className="block text-sm font-medium">
-                Target learners & prerequisites
-              </label>
-              <textarea
-                id="course-audience"
-                rows={4}
-                value={form.audience}
-                onChange={(e) => setForm({ ...form, audience: e.target.value })}
-                placeholder="e.g., Backend software engineers with 1+ year of Python experience"
-                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
-              />
-            </div>
-          </div>
-        )}
-
-        {step === 3 && (
-          <div className="space-y-4">
-            <h2 className="text-lg font-semibold">3. Objectives & Industry Focus</h2>
-            <div>
-              <label className="block text-sm font-medium">Learning objectives</label>
-              <div className="mt-2 space-y-2">
-                {form.objectives.map((obj, idx) => (
-                  <div key={idx} className="flex gap-2">
-                    <input
-                      type="text"
-                      aria-label={`Objective ${idx + 1}`}
-                      value={obj}
-                      onChange={(e) => {
-                        const copy = [...form.objectives];
-                        copy[idx] = e.target.value;
-                        setForm({ ...form, objectives: copy });
-                      }}
-                      placeholder={`Objective ${idx + 1}`}
-                      className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
-                    />
-                    {form.objectives.length > 1 && (
-                      <button
-                        type="button"
-                        aria-label={`Remove objective ${idx + 1}`}
-                        onClick={() =>
-                          setForm({
-                            ...form,
-                            objectives: form.objectives.filter((_, i) => i !== idx),
-                          })
-                        }
-                        className="rounded-lg border border-slate-200 px-2.5 text-slate-500 hover:bg-slate-100 dark:border-slate-700 dark:hover:bg-slate-800"
-                      >
-                        <X className="h-4 w-4" />
-                      </button>
-                    )}
-                  </div>
-                ))}
-              </div>
-              <button
-                type="button"
-                onClick={() => setForm({ ...form, objectives: [...form.objectives, ""] })}
-                className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                Add objective
-              </button>
-            </div>
-            <div>
-              <label htmlFor="industry-focus" className="block text-sm font-medium">
-                Industry focus (optional)
+              <label htmlFor="course-weeks" className="block text-sm font-medium">
+                Duration (weeks)
               </label>
               <input
-                id="industry-focus"
-                type="text"
-                value={form.industry_focus}
-                onChange={(e) => setForm({ ...form, industry_focus: e.target.value })}
-                placeholder="e.g., SaaS & Production ML Systems"
+                id="course-weeks"
+                type="number"
+                {...form.register("duration_weeks")}
                 className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
               />
+              {form.formState.errors.duration_weeks && (
+                <p className="mt-1 text-xs text-rose-600">
+                  {form.formState.errors.duration_weeks.message}
+                </p>
+              )}
+            </div>
+            <div>
+              <label htmlFor="course-hours" className="block text-sm font-medium">
+                Hours per week
+              </label>
+              <input
+                id="course-hours"
+                type="number"
+                {...form.register("hours_per_week")}
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
+              />
+              {form.formState.errors.hours_per_week && (
+                <p className="mt-1 text-xs text-rose-600">
+                  {form.formState.errors.hours_per_week.message}
+                </p>
+              )}
             </div>
           </div>
-        )}
 
-        {step === 4 && (
-          <div className="space-y-4">
-            <h2 className="text-lg font-semibold">4. Review & Generate</h2>
-            <dl className="divide-y divide-slate-100 text-sm dark:divide-slate-800">
-              <div className="py-2 flex justify-between gap-4">
-                <dt className="text-slate-500">Title</dt>
-                <dd className="font-medium text-right">{form.title}</dd>
-              </div>
-              <div className="py-2 flex justify-between gap-4">
-                <dt className="text-slate-500">Level & Duration</dt>
-                <dd className="font-medium capitalize text-right">
-                  {form.level} · {form.duration_weeks} weeks ({form.hours_per_week} hrs/wk)
-                </dd>
-              </div>
-              <div className="py-2 flex justify-between gap-4">
-                <dt className="text-slate-500">Target Learners</dt>
-                <dd className="font-medium text-right max-w-sm">{form.audience}</dd>
-              </div>
-              <div className="py-2">
-                <dt className="text-slate-500">Objectives</dt>
-                <ul className="mt-1 list-disc pl-5 space-y-1">
-                  {form.objectives.filter(Boolean).map((o, i) => (
-                    <li key={i}>{o}</li>
-                  ))}
-                </ul>
-              </div>
-            </dl>
+          <div className="rounded-xl border border-dashed border-slate-300 p-4 space-y-3 dark:border-slate-700">
+            <div className="flex items-center gap-2 text-sm font-medium">
+              <Upload className="h-4 w-4 text-indigo-600" />
+              Optional: Upload or paste an existing syllabus
+            </div>
+            <input
+              type="file"
+              aria-label="Upload syllabus file"
+              accept=".pdf,.docx,.txt,.md"
+              onChange={(e) => setSyllabusFile(e.target.files?.[0] || null)}
+              className="block w-full text-xs text-slate-600 dark:text-slate-300"
+            />
+            <textarea
+              rows={2}
+              aria-label="Paste syllabus text"
+              {...form.register("syllabus_text")}
+              placeholder="Or paste syllabus text here..."
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs dark:border-slate-700 dark:bg-slate-950"
+            />
+            <input
+              type="url"
+              aria-label="Syllabus URL"
+              {...form.register("syllabus_url")}
+              placeholder="Or paste syllabus URL (https://...)"
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-950"
+            />
           </div>
-        )}
 
-        <div className="mt-6 flex items-center justify-between border-t border-slate-100 pt-4 dark:border-slate-800">
-          <button
-            type="button"
-            disabled={step === 1 || submitting}
-            onClick={() => setStep((s) => Math.max(1, s - 1))}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium disabled:opacity-40 dark:border-slate-700"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Back
-          </button>
+          {draftError && (
+            <div
+              role="alert"
+              className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-200"
+            >
+              {draftError}
+            </div>
+          )}
 
-          {step < 4 ? (
+          <div className="flex items-center justify-between pt-2">
+            {drafting ? (
+              <div className="flex items-center gap-2 text-sm text-indigo-600 dark:text-indigo-400">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                <span>{DRAFT_MESSAGES[draftMsgIdx]}</span>
+              </div>
+            ) : (
+              <span className="text-xs text-slate-500">Draft autosaved per user</span>
+            )}
+            <button
+              type="submit"
+              disabled={drafting}
+              className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+            >
+              <Sparkles className="h-4 w-4" />
+              {drafting ? "Drafting brief..." : "Let AI draft the design brief"}
+            </button>
+          </div>
+        </form>
+      )}
+
+      {stage === 2 && brief && (
+        <DesignBriefStage
+          brief={brief}
+          setBrief={setBrief}
+          questions={questions}
+          setQuestions={setQuestions}
+          warnings={warnings}
+          setWarnings={setWarnings}
+          onBack={() => setStage(1)}
+          onAcceptAndReview={() => setStage(3)}
+        />
+      )}
+
+      {stage === 3 && brief && (
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 space-y-5 dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-semibold">Review Design Brief</h2>
             <button
               type="button"
-              onClick={handleNext}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+              onClick={() => setStage(2)}
+              className="text-xs font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
             >
-              Next
-              <ArrowRight className="h-4 w-4" />
+              Edit Brief
             </button>
-          ) : (
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2 text-sm">
+            {[
+              {
+                title: "Course Identity",
+                body: `${brief.identity.normalized_title.value} (${brief.identity.course_code.value}) · ${brief.identity.programme.value}`,
+              },
+              {
+                title: "Duration & Credits",
+                body: `${brief.credits_hours.duration_weeks.value} weeks · ${brief.credits_hours.hours_per_week.value} hrs/wk · Credits: ${brief.credits_hours.credits.value}`,
+              },
+              {
+                title: "Learners & Prerequisites",
+                body: `${brief.learners.target_learners.value} | Prerequisites: ${(brief.learners.prerequisites.value || []).join(", ") || "None"}`,
+              },
+              {
+                title: "Outcomes & Units",
+                body: `${brief.outcomes_section.outcomes.value.length} outcomes mapped to ${brief.units.value.length} units`,
+              },
+              {
+                title: "Evaluation",
+                body: `Internal ${brief.evaluation.internal_weight.value}% / Final ${brief.evaluation.external_weight.value}%`,
+              },
+              {
+                title: "Resources",
+                body: `${brief.resources.value.length} resource(s) listed`,
+              },
+            ].map((grp) => (
+              <div key={grp.title} className="rounded-xl bg-slate-50 p-4 dark:bg-slate-800/60">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-xs uppercase text-slate-500">{grp.title}</span>
+                  <button
+                    type="button"
+                    onClick={() => setStage(2)}
+                    className="text-xs text-indigo-600 hover:underline dark:text-indigo-400"
+                  >
+                    Edit
+                  </button>
+                </div>
+                <p className="mt-1.5 text-sm">{grp.body}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="flex items-center justify-between border-t border-slate-100 pt-4 dark:border-slate-800">
+            <button
+              type="button"
+              onClick={() => setStage(2)}
+              className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium dark:border-slate-700"
+            >
+              Back to Brief
+            </button>
             <button
               type="button"
               disabled={submitting}
-              onClick={handleGenerate}
-              className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-5 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+              onClick={handleGenerateCurriculum}
+              className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
             >
               <Sparkles className="h-4 w-4" />
               {submitting ? "Starting..." : "Generate Curriculum"}
             </button>
-          )}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

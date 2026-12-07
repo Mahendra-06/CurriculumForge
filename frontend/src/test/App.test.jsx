@@ -5,6 +5,7 @@ import { AuthProvider } from "../features/auth/AuthContext";
 import { ToastProvider } from "../components/ToastContext";
 import { LandingPage } from "../features/auth/LandingPage";
 import { AuthPage } from "../features/auth/AuthPage";
+import { NewCoursePage } from "../features/courses/NewCoursePage";
 
 function renderWithProviders(ui) {
   const qc = new QueryClient();
@@ -31,5 +32,12 @@ describe("Frontend core pages", () => {
     renderWithProviders(<AuthPage />);
     expect(screen.getByRole("button", { name: /Create account/i })).toBeInTheDocument();
     expect(screen.getByLabelText(/Email/i)).toBeInTheDocument();
+  });
+
+  it("renders Stage 1 Quick Brief without validation errors on first load", () => {
+    renderWithProviders(<NewCoursePage />);
+    expect(screen.getByLabelText(/Course title/i)).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Course title must be at least/i)).not.toBeInTheDocument();
   });
 });
