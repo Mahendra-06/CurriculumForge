@@ -1,0 +1,67 @@
+[
+  {
+    "title": "Applied Machine Learning for Software Engineers",
+    "level": "intermediate",
+    "duration_weeks": 12,
+    "hours_per_week": 6,
+    "audience": "Backend and full-stack software engineers with Python experience",
+    "objectives": [
+      "Build, evaluate, and deploy supervised and unsupervised ML pipelines",
+      "Apply feature engineering, cross-validation, and hyperparameter tuning",
+      "Serve trained models via REST APIs and monitor data drift"
+    ],
+    "industry_focus": "SaaS & Production ML Systems"
+  },
+  {
+    "title": "Foundations of Cloud-Native DevOps",
+    "level": "beginner",
+    "duration_weeks": 8,
+    "hours_per_week": 5,
+    "audience": "Computer science undergraduates and junior IT administrators",
+    "objectives": [
+      "Containerize web applications using Docker and multi-stage builds",
+      "Automate CI/CD pipelines with GitHub Actions",
+      "Deploy and observe services on Kubernetes"
+    ],
+    "industry_focus": "Cloud Infrastructure & Platform Engineering"
+  },
+  {
+    "title": "Modern Frontend Architecture with React and TypeScript",
+    "level": "intermediate",
+    "duration_weeks": 10,
+    "hours_per_week": 6,
+    "audience": "Junior web developers familiar with HTML, CSS, and JavaScript",
+    "objectives": [
+      "Design type-safe React component libraries with TypeScript",
+      "Manage server state, routing, and accessible UI patterns",
+      "Write automated unit and end-to-end tests"
+    ],
+    "industry_focus": "Enterprise Web Applications"
+  },
+  {
+    "title": "Generative AI and Retrieval-Augmented Generation Systems",
+    "level": "advanced",
+    "duration_weeks": 16,
+    "hours_per_week": 8,
+    "audience": "ML engineers and senior Python developers",
+    "objectives": [
+      "Architect staged LLM pipelines with structured JSON validation",
+      "Build semantic search and RAG systems with vector databases",
+      "Evaluate LLM outputs for groundedness, latency, and cost"
+    ],
+    "industry_focus": "Applied AI Engineering"
+  },
+  {
+    "title": "Data Analytics and Storytelling for Product Managers",
+    "level": "beginner",
+    "duration_weeks": 6,
+    "hours_per_week": 4,
+    "audience": "Product managers and business analysts without coding backgrounds",
+    "objectives": [
+      "Write SQL queries to extract product metrics and cohort retention",
+      "Design A/B experiments and interpret statistical significance",
+      "Present actionable insights using dashboards and executive narratives"
+    ],
+    "industry_focus": "Product Management & Growth Analytics"
+  }
+]

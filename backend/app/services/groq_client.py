@@ -1,0 +1,141 @@
+import asyncio
+import json
+import logging
+import time
+from dataclasses import dataclass
+from typing import Any
+
+import httpx
+
+from app.core.config import get_settings
+from app.core.errors import AppError
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass
+class GroqResponse:
+    content: dict[str, Any]
+    tokens_in: int
+    tokens_out: int
+    latency_ms: int
+    model: str
+
+
+class GroqClient:
+    """Async client for the Groq Cloud OpenAI-compatible chat completions API."""
+
+    def __init__(self, api_key: str | None = None, base_url: str | None = None) -> None:
+        settings = get_settings()
+        self.api_key = api_key if api_key is not None else settings.groq_api_key
+        self.base_url = (base_url or settings.groq_base_url).rstrip("/")
+        self.timeout = settings.groq_timeout_seconds
+
+    async def chat_json(
+        self,
+        *,
+        system_prompt: str,
+        user_prompt: str,
+        model: str,
+        temperature: float = 0.2,
+        max_retries: int = 3,
+    ) -> GroqResponse:
+        """Send a chat completion request expecting a JSON object response."""
+        if not self.api_key:
+            raise AppError(
+                "groq_not_configured",
+                "GROQ_API_KEY is not configured on the server.",
+                status_code=503,
+            )
+
+        url = f"{self.base_url}/chat/completions"
+        headers = {
+            "Authorization": f"Bearer {self.api_key}",
+            "Content-Type": "application/json",
+        }
+        payload = {
+            "model": model,
+            "temperature": temperature,
+            "response_format": {"type": "json_object"},
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ],
+        }
+
+        last_error: Exception | None = None
+        for attempt in range(max_retries):
+            start = time.perf_counter()
+            try:
+                async with httpx.AsyncClient(timeout=self.timeout) as client:
+                    resp = await client.post(url, headers=headers, json=payload)
+
+                latency_ms = int((time.perf_counter() - start) * 1000)
+
+                if resp.status_code == 429 or resp.status_code >= 500:
+                    wait_s = min(2**attempt, 8)
+                    logger.warning(
+                        "Groq transient status %s on model %s; retrying in %ss",
+                        resp.status_code,
+                        model,
+                        wait_s,
+                    )
+                    await asyncio.sleep(wait_s)
+                    last_error = AppError(
+                        "groq_rate_limited" if resp.status_code == 429 else "groq_upstream_error",
+                        f"Groq API returned HTTP {resp.status_code}",
+                        status_code=502,
+                    )
+                    continue
+
+                if resp.status_code >= 400:
+                    raise AppError(
+                        "groq_request_error",
+                        f"Groq API error ({resp.status_code}): {resp.text[:300]}",
+                        status_code=502,
+                    )
+
+                data = resp.json()
+                raw_text = data["choices"][0]["message"]["content"]
+                parsed = _extract_json(raw_text)
+                usage = data.get("usage") or {}
+                return GroqResponse(
+                    content=parsed,
+                    tokens_in=int(usage.get("prompt_tokens", 0)),
+                    tokens_out=int(usage.get("completion_tokens", 0)),
+                    latency_ms=latency_ms,
+                    model=data.get("model", model),
+                )
+            except (httpx.TimeoutException, httpx.TransportError) as exc:
+                last_error = exc
+                wait_s = min(2**attempt, 8)
+                logger.warning("Groq network error (%s); retrying in %ss", exc, wait_s)
+                await asyncio.sleep(wait_s)
+            except (KeyError, ValueError, json.JSONDecodeError) as exc:
+                raise AppError(
+                    "groq_invalid_json",
+                    f"Model returned invalid JSON: {exc}",
+                    status_code=502,
+                ) from exc
+
+        raise AppError(
+            "groq_unavailable",
+            f"Groq API failed after {max_retries} attempts: {last_error}",
+            status_code=503,
+        )
+
+
+def _extract_json(raw_text: str) -> dict[str, Any]:
+    """Parse JSON from model output, stripping markdown code fences if present."""
+    text = raw_text.strip()
+    if text.startswith("```"):
+        lines = text.splitlines()
+        if lines[0].startswith("```"):
+            lines = lines[1:]
+        if lines and lines[-1].strip() == "```":
+            lines = lines[:-1]
+        text = "\n".join(lines).strip()
+    parsed = json.loads(text)
+    if not isinstance(parsed, dict):
+        raise ValueError("Expected top-level JSON object")
+    return parsed
