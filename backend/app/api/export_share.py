@@ -12,7 +12,7 @@ from app.api.courses import get_owned_course
 from app.core.database import get_db
 from app.core.errors import AppError
 from app.core.security import get_current_user
-from app.models import CurriculumVersion, ShareLink, User
+from app.models import CourseBrief, CurriculumVersion, ShareLink, User
 from app.schemas.curriculum import CurriculumContent
 from app.services.export_service import render_curriculum_docx, render_curriculum_pdf
 
@@ -64,17 +64,23 @@ def export_curriculum(
         raise AppError("version_not_found", "No curriculum version available to export", status_code=404)
 
     curriculum = CurriculumContent.model_validate(version.content_json)
+    latest_brief = db.scalar(
+        select(CourseBrief)
+        .where(CourseBrief.course_id == course.id)
+        .order_by(CourseBrief.version.desc())
+    )
+    brief_json = latest_brief.brief_json if latest_brief else None
     filename = _safe_filename(course.title)
 
     if format == "docx":
-        data = render_curriculum_docx(curriculum)
+        data = render_curriculum_docx(curriculum, brief_json=brief_json)
         return Response(
             content=data,
             media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             headers={"Content-Disposition": f'attachment; filename="{filename}.docx"'},
         )
 
-    data = render_curriculum_pdf(curriculum)
+    data = render_curriculum_pdf(curriculum, brief_json=brief_json)
     return Response(
         content=data,
         media_type="application/pdf",

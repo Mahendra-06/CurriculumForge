@@ -1,9 +1,27 @@
 import io
+from typing import Any
 
 from docx import Document
+from docx.enum.table import WD_TABLE_ALIGNMENT
+from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.shared import Inches, Pt, RGBColor
 from fpdf import FPDF
 
 from app.schemas.curriculum import CurriculumContent
+
+_BLOOM_TO_LEVEL = {
+    "remember": "L1",
+    "understand": "L2",
+    "apply": "L3",
+    "analyze": "L4",
+    "evaluate": "L5",
+    "create": "L6",
+}
+
+_ROMAN_NUMERALS = [
+    "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X",
+    "XI", "XII", "XIII", "XIV", "XV", "XVI", "XVII", "XVIII", "XIX", "XX",
+]
 
 
 def _latin1_safe(text: str) -> str:
@@ -23,48 +41,269 @@ def _latin1_safe(text: str) -> str:
     return text.encode("latin-1", "replace").decode("latin-1")
 
 
-def render_curriculum_docx(curriculum: CurriculumContent) -> bytes:
-    """Render a CurriculumContent object into a formatted DOCX document."""
-    doc = Document()
+def _extract_meta(curriculum: CurriculumContent, brief_json: dict[str, Any] | None) -> dict[str, str]:
     ov = curriculum.overview
-    doc.add_heading(ov.title, level=0)
-    doc.add_paragraph(
-        f"Duration: {ov.duration_weeks} weeks | {ov.hours_per_week} hrs/week | "
-        f"Total: {ov.total_hours} hrs | Delivery: {ov.delivery_mode}"
-    )
-    doc.add_paragraph(f"Target Audience: {ov.target_audience}")
+    identity = (brief_json or {}).get("identity") or {}
+    credits_hours = (brief_json or {}).get("credits_hours") or {}
+    learners = (brief_json or {}).get("learners") or {}
+    evaluation = (brief_json or {}).get("evaluation") or {}
 
-    doc.add_heading("Course Overview", level=1)
-    doc.add_paragraph(ov.description)
-    if ov.prerequisites:
-        doc.add_heading("Prerequisites", level=2)
-        for pre in ov.prerequisites:
-            doc.add_paragraph(pre, style="List Bullet")
+    year_sem = str((identity.get("year_semester") or {}).get("value") or "N/A")
+    year_val = "N/A"
+    sem_val = "N/A"
+    if "sem" in year_sem.lower() or "/" in year_sem:
+        parts = year_sem.replace("Year", "").replace("Sem", "").replace("/", " ").split()
+        if len(parts) >= 2:
+            year_val, sem_val = parts[0], parts[1]
+        elif parts:
+            year_val = parts[0]
+    elif year_sem != "N/A":
+        year_val = year_sem
 
-    doc.add_heading("Learning Outcomes", level=1)
-    for lo in curriculum.outcomes:
-        doc.add_paragraph(f"{lo.id} [{lo.bloom_level}]: {lo.statement}", style="List Bullet")
+    prereqs = (learners.get("prerequisites") or {}).get("value") or ov.prerequisites or ["None"]
+    if isinstance(prereqs, list):
+        prereqs_str = ", ".join(str(p) for p in prereqs) or "None"
+    else:
+        prereqs_str = str(prereqs)
 
-    doc.add_heading("Units & Topics", level=1)
-    for unit in curriculum.units:
-        doc.add_heading(f"{unit.id}: {unit.title} ({unit.hours} hrs)", level=2)
-        doc.add_paragraph(unit.summary)
-        for topic in unit.topics:
-            sub = f" ({', '.join(topic.subtopics)})" if topic.subtopics else ""
-            doc.add_paragraph(f"{topic.title}{sub}", style="List Bullet")
+    return {
+        "title": ov.title.upper(),
+        "course_code": str((identity.get("course_code") or {}).get("value") or "CRS-101"),
+        "year": year_val,
+        "semester": sem_val,
+        "category": str((identity.get("category") or {}).get("value") or "Core / Elective"),
+        "branch": str((identity.get("programme") or {}).get("value") or ov.target_audience[:40]),
+        "course_type": str((identity.get("delivery_mode") or {}).get("value") or ov.delivery_mode),
+        "credits": str((credits_hours.get("credits") or {}).get("value") or ov.hours_per_week),
+        "ltp": str((credits_hours.get("ltp") or {}).get("value") or f"{ov.hours_per_week}-0-0"),
+        "prerequisites": prereqs_str,
+        "internal": str((evaluation.get("internal_weight") or {}).get("value") or "30"),
+        "external": str((evaluation.get("external_weight") or {}).get("value") or "70"),
+    }
 
-    doc.add_heading("Weekly Schedule", level=1)
-    for week in curriculum.schedule:
-        due = f" [Assessment due: {week.assessment_due}]" if week.assessment_due else ""
-        doc.add_paragraph(
-            f"Week {week.week}: {week.title}{due} — Topics: {', '.join(week.topics)}",
-            style="List Bullet",
+
+def _split_resources(
+    curriculum: CurriculumContent,
+    brief_json: dict[str, Any] | None,
+) -> tuple[list[str], list[str], list[str]]:
+    textbooks: list[str] = []
+    references: list[str] = []
+    e_resources: list[str] = []
+
+    brief_res = ((brief_json or {}).get("resources") or {}).get("value") or []
+    for item in brief_res:
+        label = item.get("title", "")
+        if item.get("author_or_url"):
+            label = f"{label} ({item['author_or_url']})"
+        kind = item.get("kind", "reference")
+        if kind == "textbook":
+            textbooks.append(label)
+        elif kind == "e_resource":
+            e_resources.append(label)
+        else:
+            references.append(label)
+
+    for res in curriculum.resources:
+        entry = res.title + (f" ({res.link})" if res.link else "")
+        if res.type == "book":
+            if entry not in textbooks:
+                textbooks.append(entry)
+        elif res.type in {"video", "documentation"} and res.link:
+            if entry not in e_resources:
+                e_resources.append(entry)
+        else:
+            if entry not in references:
+                references.append(entry)
+
+    if not textbooks:
+        textbooks.append("Refer to primary course textbooks listed in syllabus.")
+    if not references:
+        references.append("Standard reference texts and peer-reviewed guides.")
+    if not e_resources:
+        e_resources.append("Course digital portal and open educational resources.")
+
+    return textbooks, references, e_resources
+
+
+def render_curriculum_docx(
+    curriculum: CurriculumContent,
+    brief_json: dict[str, Any] | None = None,
+) -> bytes:
+    """Render a CurriculumContent object into a structured DOCX matching the reference syllabus."""
+    doc = Document()
+    for section in doc.sections:
+        section.top_margin = Inches(0.6)
+        section.bottom_margin = Inches(0.6)
+        section.left_margin = Inches(0.6)
+        section.right_margin = Inches(0.6)
+
+    meta = _extract_meta(curriculum, brief_json)
+    ov = curriculum.overview
+
+    # 1. Centered Title
+    title_p = doc.add_paragraph()
+    title_p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    title_run = title_p.add_run(meta["title"])
+    title_run.bold = True
+    title_run.font.size = Pt(14)
+    title_run.font.color.rgb = RGBColor(0x00, 0x56, 0x91)
+
+    # 2. Metadata Grid Table (6 cols x 4 rows)
+    meta_table = doc.add_table(rows=4, cols=6)
+    meta_table.style = "Table Grid"
+    meta_table.alignment = WD_TABLE_ALIGNMENT.CENTER
+    grid_rows = [
+        ["Course Code", meta["course_code"], "Year", meta["year"], "Semester", meta["semester"]],
+        ["Course Category", meta["category"], "Branch", meta["branch"], "Course Type", meta["course_type"]],
+        ["Credits", meta["credits"], "L - T - P", meta["ltp"], "Prerequisites", meta["prerequisites"]],
+        ["Continuous Evaluation:", meta["internal"], "Semester End Evaluation:", meta["external"], "Total Marks:", "100"],
+    ]
+    for r_idx, row_vals in enumerate(grid_rows):
+        for c_idx, val in enumerate(row_vals):
+            cell = meta_table.cell(r_idx, c_idx)
+            p = cell.paragraphs[0]
+            p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            run = p.add_run(val)
+            run.font.size = Pt(9.5)
+            if c_idx % 2 == 0 or (r_idx == 0 and c_idx == 1):
+                run.bold = True
+
+    doc.add_paragraph()
+
+    # 3. Course Outcomes Table
+    co_table = doc.add_table(rows=2 + len(curriculum.outcomes), cols=3)
+    co_table.style = "Table Grid"
+    h_cell = co_table.cell(0, 0).merge(co_table.cell(0, 2))
+    h_p = h_cell.paragraphs[0]
+    h_p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    h_run = h_p.add_run("Course Outcomes")
+    h_run.bold = True
+    h_run.font.size = Pt(10.5)
+
+    sub_cell = co_table.cell(1, 0).merge(co_table.cell(1, 2))
+    sub_p = sub_cell.paragraphs[0]
+    sub_p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    sub_p.add_run("Upon successful completion of the course, the student will be able to:").font.size = Pt(9.5)
+
+    for idx, lo in enumerate(curriculum.outcomes, start=2):
+        c0 = co_table.cell(idx, 0).paragraphs[0]
+        c0.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        r0 = c0.add_run(lo.id)
+        r0.bold = True
+        r0.font.size = Pt(9.5)
+
+        c1 = co_table.cell(idx, 1).paragraphs[0]
+        c1.add_run(lo.statement).font.size = Pt(9.5)
+
+        c2 = co_table.cell(idx, 2).paragraphs[0]
+        c2.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        c2.add_run(_BLOOM_TO_LEVEL.get(lo.bloom_level, "L3")).font.size = Pt(9.5)
+
+    doc.add_paragraph()
+
+    # 4. Syllabus Table
+    syl_table = doc.add_table(rows=2 + len(curriculum.units), cols=3)
+    syl_table.style = "Table Grid"
+    s_head = syl_table.cell(0, 0).merge(syl_table.cell(0, 2))
+    sp = s_head.paragraphs[0]
+    sp.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    sr = sp.add_run("Syllabus")
+    sr.bold = True
+    sr.font.size = Pt(12)
+
+    for c_i, label in enumerate(["Unit No.", "CONTENTS", "Mapped CO"]):
+        p = syl_table.cell(1, c_i).paragraphs[0]
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        r = p.add_run(label)
+        r.bold = True
+        r.font.size = Pt(10)
+
+    for idx, unit in enumerate(curriculum.units):
+        row_i = idx + 2
+        roman = _ROMAN_NUMERALS[idx] if idx < len(_ROMAN_NUMERALS) else str(idx + 1)
+
+        u_cell = syl_table.cell(row_i, 0).paragraphs[0]
+        u_cell.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        ur = u_cell.add_run(roman)
+        ur.bold = True
+        ur.font.size = Pt(9.5)
+
+        body_p = syl_table.cell(row_i, 1).paragraphs[0]
+        tr = body_p.add_run(f"{unit.title}: ")
+        tr.bold = True
+        tr.font.size = Pt(9.5)
+        topics_text = "; ".join(
+            f"{t.title} ({', '.join(t.subtopics)})" if t.subtopics else t.title
+            for t in unit.topics
         )
+        content_text = f"{unit.summary} {topics_text}".strip()
+        body_p.add_run(content_text).font.size = Pt(9.5)
+
+        co_p = syl_table.cell(row_i, 2).paragraphs[0]
+        co_p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        cr = co_p.add_run(", ".join(unit.outcome_ids))
+        cr.bold = True
+        cr.font.size = Pt(9.5)
+
+    doc.add_paragraph()
+
+    # 5. Learning Resources Table
+    textbooks, references, e_resources = _split_resources(curriculum, brief_json)
+    res_table = doc.add_table(rows=7, cols=1)
+    res_table.style = "Table Grid"
+    rt_head = res_table.cell(0, 0).paragraphs[0]
+    rt_head.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    rtr = rt_head.add_run("Learning Resources")
+    rtr.bold = True
+    rtr.font.size = Pt(10.5)
+
+    sections_res = [
+        ("Text Books", textbooks),
+        ("Reference Books", references),
+        ("E-Resources & other digital material", e_resources),
+    ]
+    row_cursor = 1
+    for sec_title, items in sections_res:
+        hp = res_table.cell(row_cursor, 0).paragraphs[0]
+        hp.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        hr = hp.add_run(sec_title)
+        hr.bold = True
+        hr.font.size = Pt(9.5)
+        row_cursor += 1
+
+        bp = res_table.cell(row_cursor, 0).paragraphs[0]
+        for i, item in enumerate(items, start=1):
+            bp.add_run(f"{i}. {item}" + ("\n" if i < len(items) else "")).font.size = Pt(9.5)
+        row_cursor += 1
+
+    # 6. Additional Curriculum Content (Overview, Schedule, Assessments, Projects, Skills)
+    doc.add_heading("Course Overview & Delivery", level=1)
+    doc.add_paragraph(
+        f"{ov.description}\nTarget Audience: {ov.target_audience} | "
+        f"Duration: {ov.duration_weeks} weeks ({ov.hours_per_week} hrs/week, Total {ov.total_hours} hrs)"
+    )
+
+    doc.add_heading("Weekly Learning Schedule", level=1)
+    sched_table = doc.add_table(rows=1 + len(curriculum.schedule), cols=4)
+    sched_table.style = "Table Grid"
+    for c_i, h in enumerate(["Week", "Topic & Focus", "Activities", "Assessment Due"]):
+        p = sched_table.cell(0, c_i).paragraphs[0]
+        r = p.add_run(h)
+        r.bold = True
+        r.font.size = Pt(9)
+    for idx, wk in enumerate(curriculum.schedule, start=1):
+        sched_table.cell(idx, 0).paragraphs[0].add_run(f"Week {wk.week}").font.size = Pt(9)
+        sched_table.cell(idx, 1).paragraphs[0].add_run(
+            f"{wk.title}: {', '.join(wk.topics)}"
+        ).font.size = Pt(9)
+        sched_table.cell(idx, 2).paragraphs[0].add_run(", ".join(wk.activities)).font.size = Pt(9)
+        sched_table.cell(idx, 3).paragraphs[0].add_run(wk.assessment_due or "-").font.size = Pt(9)
 
     doc.add_heading("Assessments", level=1)
     for a in curriculum.assessments:
         doc.add_paragraph(
-            f"{a.id}: {a.title} ({a.type}, {a.weight}%) — {a.description}",
+            f"{a.id}: {a.title} ({a.type}, {a.weight}%) — {a.description} "
+            f"[COs: {', '.join(a.outcome_ids)}]",
             style="List Bullet",
         )
 
@@ -81,82 +320,197 @@ def render_curriculum_docx(curriculum: CurriculumContent) -> bytes:
         for skill in curriculum.skills:
             doc.add_paragraph(f"{skill.name}: {skill.why_it_matters}", style="List Bullet")
 
-    if curriculum.resources:
-        doc.add_heading("Recommended Resources", level=1)
-        for res in curriculum.resources:
-            src = res.library_source_id or "Model suggestion"
-            doc.add_paragraph(f"{res.title} ({res.type}) [{src}]", style="List Bullet")
-
     buf = io.BytesIO()
     doc.save(buf)
     return buf.getvalue()
 
 
-def render_curriculum_pdf(curriculum: CurriculumContent) -> bytes:
-    """Render a CurriculumContent object into a clean multi-page PDF."""
+def render_curriculum_pdf(
+    curriculum: CurriculumContent,
+    brief_json: dict[str, Any] | None = None,
+) -> bytes:
+    """Render a CurriculumContent object into a structured PDF matching the reference syllabus."""
     pdf = FPDF()
-    pdf.set_auto_page_break(auto=True, margin=15)
+    pdf.set_auto_page_break(auto=True, margin=12)
     pdf.add_page()
 
+    meta = _extract_meta(curriculum, brief_json)
     ov = curriculum.overview
 
-    def heading(text: str, size: int = 13) -> None:
-        pdf.ln(3)
-        pdf.set_x(pdf.l_margin)
-        pdf.set_font("Helvetica", "B", size)
-        pdf.multi_cell(pdf.epw, 7, _latin1_safe(text))
-        pdf.ln(1)
+    # 1. Centered Blue Title
+    pdf.set_font("Helvetica", "B", 13)
+    pdf.set_text_color(0, 86, 145)
+    pdf.cell(pdf.epw, 8, _latin1_safe(meta["title"]), align="C", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_text_color(0, 0, 0)
+    pdf.ln(2)
 
-    def body(text: str) -> None:
-        pdf.set_x(pdf.l_margin)
-        pdf.set_font("Helvetica", "", 10)
-        pdf.multi_cell(pdf.epw, 5.5, _latin1_safe(text))
+    # 2. Metadata Grid Table
+    pdf.set_font("Helvetica", "", 9)
+    with pdf.table(
+        col_widths=(28, 35, 28, 30, 30, 39),
+        text_align="CENTER",
+        first_row_as_headings=False,
+        line_height=5.5,
+    ) as table:
+        grid_rows = [
+            ["Course Code", meta["course_code"], "Year", meta["year"], "Semester", meta["semester"]],
+            ["Course Category", meta["category"], "Branch", meta["branch"], "Course Type", meta["course_type"]],
+            ["Credits", meta["credits"], "L - T - P", meta["ltp"], "Prerequisites", meta["prerequisites"]],
+            ["Continuous Evaluation:", meta["internal"], "Semester End Evaluation:", meta["external"], "Total Marks:", "100"],
+        ]
+        for row_vals in grid_rows:
+            row = table.row()
+            for val in row_vals:
+                row.cell(_latin1_safe(val))
 
-    heading(ov.title, size=16)
-    body(
-        f"Duration: {ov.duration_weeks} weeks | {ov.hours_per_week} hrs/week | "
-        f"Total: {ov.total_hours} hrs | Delivery: {ov.delivery_mode}"
+    pdf.ln(5)
+
+    # 3. Course Outcomes Table
+    pdf.set_font("Helvetica", "", 9)
+    with pdf.table(
+        col_widths=(18, 152, 20),
+        first_row_as_headings=False,
+        line_height=5.5,
+    ) as table:
+        r0 = table.row()
+        r0.cell(_latin1_safe("Course Outcomes"), colspan=3, align="CENTER")
+        r1 = table.row()
+        r1.cell(
+            _latin1_safe("Upon successful completion of the course, the student will be able to:"),
+            colspan=3,
+            align="CENTER",
+        )
+        for lo in curriculum.outcomes:
+            row = table.row()
+            row.cell(_latin1_safe(lo.id), align="CENTER")
+            row.cell(_latin1_safe(lo.statement))
+            row.cell(_latin1_safe(_BLOOM_TO_LEVEL.get(lo.bloom_level, "L3")), align="CENTER")
+
+    pdf.ln(5)
+
+    # 4. Syllabus Table
+    with pdf.table(
+        col_widths=(18, 146, 26),
+        first_row_as_headings=False,
+        line_height=5.5,
+    ) as table:
+        r0 = table.row()
+        r0.cell(_latin1_safe("Syllabus"), colspan=3, align="CENTER")
+        r1 = table.row()
+        r1.cell(_latin1_safe("Unit No."), align="CENTER")
+        r1.cell(_latin1_safe("CONTENTS"), align="CENTER")
+        r1.cell(_latin1_safe("Mapped CO"), align="CENTER")
+
+        for idx, unit in enumerate(curriculum.units):
+            roman = _ROMAN_NUMERALS[idx] if idx < len(_ROMAN_NUMERALS) else str(idx + 1)
+            topics_text = "; ".join(
+                f"{t.title} ({', '.join(t.subtopics)})" if t.subtopics else t.title
+                for t in unit.topics
+            )
+            body_text = f"{unit.title}: {unit.summary} {topics_text}".strip()
+            row = table.row()
+            row.cell(_latin1_safe(roman), align="CENTER")
+            row.cell(_latin1_safe(body_text))
+            row.cell(_latin1_safe(", ".join(unit.outcome_ids)), align="CENTER")
+
+    pdf.ln(5)
+
+    # 5. Learning Resources Table
+    textbooks, references, e_resources = _split_resources(curriculum, brief_json)
+    with pdf.table(
+        col_widths=(190,),
+        first_row_as_headings=False,
+        line_height=5.5,
+    ) as table:
+        table.row().cell(_latin1_safe("Learning Resources"), align="CENTER")
+        for sec_title, items in [
+            ("Text Books", textbooks),
+            ("Reference Books", references),
+            ("E-Resources & other digital material", e_resources),
+        ]:
+            table.row().cell(_latin1_safe(sec_title), align="CENTER")
+            formatted = "\n".join(f"{i}. {item}" for i, item in enumerate(items, start=1))
+            table.row().cell(_latin1_safe(formatted))
+
+    pdf.ln(5)
+
+    # 6. Additional Generated Curriculum Contents
+    def _section_heading(title: str) -> None:
+        pdf.set_x(pdf.l_margin)
+        pdf.set_font("Helvetica", "B", 11)
+        pdf.set_text_color(0, 86, 145)
+        pdf.multi_cell(pdf.epw, 6, _latin1_safe(title))
+        pdf.set_text_color(0, 0, 0)
+        pdf.set_font("Helvetica", "", 9)
+
+    _section_heading("Course Overview & Delivery")
+    pdf.set_x(pdf.l_margin)
+    pdf.multi_cell(
+        pdf.epw,
+        5,
+        _latin1_safe(
+            f"{ov.description}\nTarget Audience: {ov.target_audience} | "
+            f"Duration: {ov.duration_weeks} weeks ({ov.hours_per_week} hrs/wk, Total {ov.total_hours} hrs)"
+        ),
     )
-    body(f"Target Audience: {ov.target_audience}")
+    pdf.ln(3)
 
-    heading("Course Overview")
-    body(ov.description)
+    _section_heading("Weekly Learning Schedule")
+    with pdf.table(
+        col_widths=(20, 85, 55, 30),
+        first_row_as_headings=True,
+        line_height=5.0,
+    ) as table:
+        hdr = table.row()
+        for h in ["Week", "Topic & Focus", "Activities", "Due"]:
+            hdr.cell(_latin1_safe(h), align="CENTER")
+        for wk in curriculum.schedule:
+            row = table.row()
+            row.cell(_latin1_safe(f"Week {wk.week}"), align="CENTER")
+            row.cell(_latin1_safe(f"{wk.title}: {', '.join(wk.topics)}"))
+            row.cell(_latin1_safe(", ".join(wk.activities)))
+            row.cell(_latin1_safe(wk.assessment_due or "-"), align="CENTER")
 
-    heading("Learning Outcomes")
-    for lo in curriculum.outcomes:
-        body(f"* {lo.id} [{lo.bloom_level}]: {lo.statement}")
+    pdf.ln(4)
 
-    heading("Units & Topics")
-    for unit in curriculum.units:
-        heading(f"{unit.id}: {unit.title} ({unit.hours} hrs)", size=11)
-        body(unit.summary)
-        for topic in unit.topics:
-            sub = f" ({', '.join(topic.subtopics)})" if topic.subtopics else ""
-            body(f"  - {topic.title}{sub}")
-
-    heading("Weekly Schedule")
-    for week in curriculum.schedule:
-        due = f" [Due: {week.assessment_due}]" if week.assessment_due else ""
-        body(f"* Week {week.week}: {week.title}{due} -- {', '.join(week.topics)}")
-
-    heading("Assessments")
-    for a in curriculum.assessments:
-        body(f"* {a.id}: {a.title} ({a.type}, {a.weight}%) -- {a.description}")
+    _section_heading("Assessments")
+    with pdf.table(
+        col_widths=(18, 45, 25, 102),
+        first_row_as_headings=True,
+        line_height=5.0,
+    ) as table:
+        hdr = table.row()
+        for h in ["ID", "Assessment", "Weight", "Description & Mapped COs"]:
+            hdr.cell(_latin1_safe(h), align="CENTER")
+        for a in curriculum.assessments:
+            row = table.row()
+            row.cell(_latin1_safe(a.id), align="CENTER")
+            row.cell(_latin1_safe(a.title))
+            row.cell(_latin1_safe(f"{a.weight}% ({a.type})"), align="CENTER")
+            row.cell(_latin1_safe(f"{a.description} [COs: {', '.join(a.outcome_ids)}]"))
 
     if curriculum.exercises_and_projects:
-        heading("Exercises & Mini-Projects")
+        pdf.ln(4)
+        _section_heading("Exercises & Mini-Projects")
         for ep in curriculum.exercises_and_projects:
-            body(f"* {ep.id} [{ep.kind}]: {ep.title} ({ep.estimated_hours}h) -- {ep.description}")
+            pdf.set_x(pdf.l_margin)
+            pdf.multi_cell(
+                pdf.epw,
+                5,
+                _latin1_safe(
+                    f"* {ep.id} [{ep.kind}]: {ep.title} ({ep.estimated_hours}h) -- {ep.description}"
+                ),
+            )
 
     if curriculum.skills:
-        heading("Industry Skills")
+        pdf.ln(3)
+        _section_heading("Industry Skills")
         for skill in curriculum.skills:
-            body(f"* {skill.name}: {skill.why_it_matters}")
+            pdf.set_x(pdf.l_margin)
+            pdf.multi_cell(
+                pdf.epw,
+                5,
+                _latin1_safe(f"* {skill.name}: {skill.why_it_matters}"),
+            )
 
-    if curriculum.resources:
-        heading("Recommended Resources")
-        for res in curriculum.resources:
-            body(f"* {res.title} ({res.type})")
-
-    raw = pdf.output()
-    return bytes(raw)
+    return bytes(pdf.output())
