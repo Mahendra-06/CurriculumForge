@@ -38,7 +38,7 @@ def build_units_prompt(
     total_hours = course_data["duration_weeks"] * course_data["hours_per_week"]
     return (
         "Stage: Units & Topics.\n"
-        f"Target total hours: {total_hours}.\n"
+        f"Course level: {course_data['level']}. Target total hours: {total_hours}.\n"
         f"Course requirements:\n{json.dumps(course_data, ensure_ascii=False)}\n"
         f"Learning outcomes:\n{json.dumps(outcomes, ensure_ascii=False)}\n"
         f"{refs_block}\n"
@@ -47,9 +47,44 @@ def build_units_prompt(
         "outcome_ids: string[] (must reference valid LO ids), "
         "topics: [{title, subtopics: string[]}], "
         "cited_source_ids: string[]}]\n"
-        "Every learning outcome must be covered by at least one unit, and total unit hours "
+        "Rules:\n"
+        "1. Order units strictly from BASICS/FOUNDATIONS (U1) to ADVANCED (last unit), calibrated to "
+        f"'{course_data['level']}' level.\n"
+        "2. If design_brief.units_locked is true, keep the exact unit_skeleton titles and order.\n"
+        "3. Every learning outcome must be covered by at least one unit, and total unit hours "
         f"must be close to {total_hours}."
     )
+
+
+def _allocate_weeks_to_units(units: list[dict[str, Any]], total_weeks: int) -> list[dict[str, Any]]:
+    """Compute sequential week ranges per unit proportional to unit hours."""
+    if not units or total_weeks <= 0:
+        return []
+    total_hours = sum(max(1.0, float(u.get("hours") or 1.0)) for u in units)
+    allocations: list[dict[str, Any]] = []
+    current_week = 1
+    for idx, unit in enumerate(units):
+        if idx == len(units) - 1:
+            end_week = total_weeks
+        else:
+            share = max(1, round((max(1.0, float(unit.get("hours") or 1.0)) / total_hours) * total_weeks))
+            remaining_units = len(units) - idx - 1
+            max_end = total_weeks - remaining_units
+            end_week = min(max_end, current_week + share - 1)
+        topic_names = [
+            t["title"] if isinstance(t, dict) else str(t) for t in (unit.get("topics") or [])
+        ]
+        allocations.append(
+            {
+                "unit_id": unit["id"],
+                "unit_title": unit["title"],
+                "weeks": f"{current_week}-{end_week}" if current_week < end_week else str(current_week),
+                "topics": topic_names,
+                "outcome_ids": unit.get("outcome_ids", []),
+            }
+        )
+        current_week = min(total_weeks, end_week + 1)
+    return allocations
 
 
 def build_schedule_prompt(
@@ -58,18 +93,18 @@ def build_schedule_prompt(
     units: list[dict[str, Any]],
 ) -> str:
     weeks = course_data["duration_weeks"]
-    unit_summaries = [
-        {"id": u["id"], "title": u["title"], "outcome_ids": u["outcome_ids"]} for u in units
-    ]
+    unit_plan = _allocate_weeks_to_units(units, weeks)
     return (
         "Stage: Weekly Schedule.\n"
         f"Course duration: EXACTLY {weeks} weeks (week 1 through week {weeks}).\n"
         f"Outcomes:\n{json.dumps(outcomes, ensure_ascii=False)}\n"
-        f"Units:\n{json.dumps(unit_summaries, ensure_ascii=False)}\n\n"
+        "Unit-by-unit week mapping (follow this exact unit sequence and use each unit's topics):\n"
+        f"{json.dumps(unit_plan, ensure_ascii=False)}\n\n"
         "Return a JSON object with key:\n"
-        '- "schedule": [{week (int 1..N), title, topics: string[], activities: string[], '
-        "readings: string[], outcome_ids: string[], assessment_due: string|null}]\n"
-        f"The schedule array MUST have exactly {weeks} items."
+        '- "schedule": [{week (int 1..N), unit_id (e.g. "U1"), title, topics: string[], '
+        "activities: string[], readings: string[], outcome_ids: string[], assessment_due: string|null}]\n"
+        f"The schedule array MUST have exactly {weeks} items progressing sequentially from U1 to "
+        f"{units[-1]['id'] if units else 'U1'}."
     )
 
 

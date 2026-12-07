@@ -50,6 +50,7 @@ class CurriculumUnit(BaseModel):
 
 class WeeklyScheduleItem(BaseModel):
     week: int = Field(ge=1)
+    unit_id: str | None = None
     title: str
     topics: list[str] = Field(default_factory=list)
     activities: list[str] = Field(default_factory=list)
