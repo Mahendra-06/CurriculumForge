@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.api.generation import get_groq_client
 from app.core.database import get_db
 from app.main import create_app
+from app.services.vector_store import VectorStore, get_vector_store
 from app.schemas.brief import BriefDraftRequest, DesignBrief
 from app.schemas.curriculum import CurriculumContent
 from app.services.brief_service import (
@@ -192,8 +193,12 @@ def test_locked_unit_order_validator() -> None:
 def test_brief_api_fixture_a_and_b(db_session: Session) -> None:
     fixtures = _load_fixtures()
     app = create_app()
+    test_store = VectorStore(persist_dir="./tmp_test_chroma", collection_name="test_briefs")
+    test_store._chroma_collection = None
+
     app.dependency_overrides[get_db] = lambda: db_session
     app.dependency_overrides[get_groq_client] = lambda: MockBriefGroq()
+    app.dependency_overrides[get_vector_store] = lambda: test_store
 
     with TestClient(app) as client:
         reg = client.post(
