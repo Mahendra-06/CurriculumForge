@@ -1,6 +1,6 @@
 from typing import Generic, Literal, TypeVar
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app.schemas.curriculum import ConsistencyIssue
 
@@ -25,6 +25,16 @@ class OutcomeSpec(BaseModel):
     statement: str
     bloom_level: Literal["remember", "understand", "apply", "analyze", "evaluate", "create"] = "apply"
 
+    @field_validator("bloom_level", mode="before")
+    @classmethod
+    def _normalize_bloom(cls, v: object) -> str:
+        s = str(v or "apply").strip().lower()
+        mapping = {"l1": "remember", "l2": "understand", "l3": "apply", "l4": "analyze", "l5": "evaluate", "l6": "create"}
+        if s in mapping:
+            return mapping[s]
+        allowed = {"remember", "understand", "apply", "analyze", "evaluate", "create"}
+        return s if s in allowed else "apply"
+
 
 class UnitSkeletonItem(BaseModel):
     id: str
@@ -40,6 +50,25 @@ class BriefResourceItem(BaseModel):
     author_or_url: str = ""
     source_type: Literal["provided_by_educator", "library_cited", "model_suggestion"] = "model_suggestion"
     library_source_id: str | None = None
+
+    @field_validator("kind", mode="before")
+    @classmethod
+    def _normalize_kind(cls, v: object) -> str:
+        s = str(v or "textbook").strip().lower()
+        if s in {"textbook", "reference", "e_resource"}:
+            return s
+        if "book" in s:
+            return "textbook"
+        if "e_resource" in s or "online" in s or "video" in s or "web" in s or "url" in s:
+            return "e_resource"
+        return "reference"
+
+    @field_validator("source_type", mode="before")
+    @classmethod
+    def _normalize_source_type(cls, v: object) -> str:
+        s = str(v or "model_suggestion").strip().lower()
+        allowed = {"provided_by_educator", "library_cited", "model_suggestion"}
+        return s if s in allowed else "model_suggestion"
 
 
 class CourseIdentityCard(BaseModel):

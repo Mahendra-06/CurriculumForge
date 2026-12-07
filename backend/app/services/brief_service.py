@@ -346,6 +346,95 @@ def compute_brief_diff(before: DesignBrief, after: DesignBrief) -> list[BriefDif
     return diffs
 
 
+def _hydrate_brief_from_llm(raw: dict[str, Any], req: BriefDraftRequest) -> DesignBrief:
+    """Convert either a nested DesignBrief or a flat LLM JSON response into a validated DesignBrief."""
+    if "identity" in raw and "credits_hours" in raw and "outcomes_section" in raw:
+        return DesignBrief.model_validate(raw)
+
+    base = build_fallback_brief(req)
+    extracted = set(raw.get("extracted_fields") or [])
+    has_syllabus = bool(req.syllabus_text.strip())
+
+    def _field(name: str, value: Any, default_field: BriefField[Any], user_provided: bool = False) -> BriefField[Any]:
+        if value is None or value == "" or value == []:
+            return default_field
+        if user_provided:
+            return BriefField(value=value, source="user", confidence=1.0, rationale="Provided by educator.")
+        if name in extracted or (has_syllabus and name in {"course_code", "ltp", "units"}):
+            return BriefField(value=value, source="extracted", confidence=0.95, rationale="Extracted from uploaded syllabus.")
+        return BriefField(
+            value=value,
+            source="ai_inferred",
+            confidence=0.85,
+            rationale=f"Tailored by AI for {req.title}.",
+        )
+
+    outcomes_raw = raw.get("outcomes")
+    outcomes_val = (
+        [OutcomeSpec.model_validate(o) for o in outcomes_raw]
+        if isinstance(outcomes_raw, list) and outcomes_raw
+        else base.outcomes_section.outcomes.value
+    )
+    units_raw = raw.get("units")
+    units_val = (
+        [UnitSkeletonItem.model_validate(u) for u in units_raw]
+        if isinstance(units_raw, list) and units_raw
+        else base.units.value
+    )
+    res_raw = raw.get("resources")
+    res_val = (
+        [BriefResourceItem.model_validate(r) for r in res_raw]
+        if isinstance(res_raw, list) and res_raw
+        else base.resources.value
+    )
+
+    internal_w = int(raw.get("internal_weight", base.evaluation.internal_weight.value))
+    external_w = int(raw.get("external_weight", 100 - internal_w))
+    if internal_w + external_w != 100:
+        external_w = max(0, 100 - internal_w)
+
+    return DesignBrief(
+        preset=req.preset,
+        identity=CourseIdentityCard(
+            normalized_title=_field("normalized_title", raw.get("normalized_title"), base.identity.normalized_title),
+            course_code=_field("course_code", raw.get("course_code"), base.identity.course_code),
+            programme=_field("programme", raw.get("programme"), base.identity.programme),
+            year_semester=_field("year_semester", raw.get("year_semester"), base.identity.year_semester),
+            category=_field("category", raw.get("category"), base.identity.category),
+            delivery_mode=_field("delivery_mode", raw.get("delivery_mode"), base.identity.delivery_mode),
+            language=_field("language", raw.get("language"), base.identity.language),
+        ),
+        credits_hours=CreditsHoursCard(
+            credits=_field("credits", raw.get("credits"), base.credits_hours.credits),
+            ltp=_field("ltp", raw.get("ltp"), base.credits_hours.ltp),
+            teaching_weeks=_field("teaching_weeks", raw.get("teaching_weeks"), base.credits_hours.teaching_weeks),
+            exam_weeks=_field("exam_weeks", raw.get("exam_weeks"), base.credits_hours.exam_weeks),
+            duration_weeks=base.credits_hours.duration_weeks,
+            hours_per_week=base.credits_hours.hours_per_week,
+        ),
+        learners=LearnersCard(
+            target_learners=_field("target_learners", raw.get("target_learners"), base.learners.target_learners),
+            class_size=_field("class_size", raw.get("class_size"), base.learners.class_size),
+            prerequisites=_field("prerequisites", raw.get("prerequisites"), base.learners.prerequisites),
+        ),
+        outcomes_section=OutcomesCard(
+            objectives=_field("objectives", raw.get("objectives"), base.outcomes_section.objectives, bool(req.description.strip())),
+            outcomes=_field("outcomes", outcomes_val, base.outcomes_section.outcomes),
+            standards_alignment=_field("standards_alignment", raw.get("standards_alignment"), base.outcomes_section.standards_alignment),
+            industry_focus=_field("industry_focus", raw.get("industry_focus"), base.outcomes_section.industry_focus),
+            target_skills=_field("target_skills", raw.get("target_skills"), base.outcomes_section.target_skills),
+        ),
+        units=_field("units", units_val, base.units),
+        evaluation=EvaluationCard(
+            internal_weight=_field("internal_weight", internal_w, base.evaluation.internal_weight),
+            external_weight=_field("external_weight", external_w, base.evaluation.external_weight),
+            assessment_types=_field("assessment_types", raw.get("assessment_types"), base.evaluation.assessment_types),
+            mini_projects_count=_field("mini_projects_count", raw.get("mini_projects_count"), base.evaluation.mini_projects_count),
+        ),
+        resources=_field("resources", res_val, base.resources),
+    )
+
+
 async def draft_design_brief(
     *,
     req: BriefDraftRequest,
@@ -384,13 +473,13 @@ async def draft_design_brief(
                 retrieved_chunks=retrieved_chunks,
             ),
             model=settings.groq_fast_model,
-            temperature=0.15,
+            temperature=0.2,
             max_retries=2,
         )
         tokens_in += res.tokens_in
         tokens_out += res.tokens_out
         raw_brief = res.content.get("brief", res.content)
-        brief = DesignBrief.model_validate(raw_brief)
+        brief = _hydrate_brief_from_llm(raw_brief, req)
         raw_qs = res.content.get("clarifying_questions", [])
         questions = [ClarifyingQuestion.model_validate(q) for q in raw_qs[:3]]
     except Exception:
@@ -404,13 +493,13 @@ async def draft_design_brief(
                     retrieved_chunks=retrieved_chunks,
                 ),
                 model=settings.groq_strong_model,
-                temperature=0.1,
+                temperature=0.15,
                 max_retries=1,
             )
             tokens_in += res2.tokens_in
             tokens_out += res2.tokens_out
             raw_brief2 = res2.content.get("brief", res2.content)
-            brief = DesignBrief.model_validate(raw_brief2)
+            brief = _hydrate_brief_from_llm(raw_brief2, req)
             raw_qs2 = res2.content.get("clarifying_questions", [])
             questions = [ClarifyingQuestion.model_validate(q) for q in raw_qs2[:3]]
         except Exception:
