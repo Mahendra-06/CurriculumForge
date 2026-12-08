@@ -49,6 +49,15 @@ export function AuthProvider({ children }) {
     setUser(data.user);
   }, []);
 
+  const loginWithGoogle = useCallback(async (idToken) => {
+    const data = await apiFetch("/auth/google", {
+      method: "POST",
+      body: JSON.stringify({ id_token: idToken }),
+    });
+    setStoredTokens(data.access_token, data.refresh_token);
+    setUser(data.user);
+  }, []);
+
   const logout = useCallback(async () => {
     const { refresh } = getStoredTokens();
     if (refresh) {
@@ -68,7 +77,9 @@ export function AuthProvider({ children }) {
   const toggleDarkMode = useCallback(() => setDarkMode((prev) => !prev), []);
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout, darkMode, toggleDarkMode }}>
+    <AuthContext.Provider
+      value={{ user, loading, login, register, loginWithGoogle, logout, darkMode, toggleDarkMode }}
+    >
       {children}
     </AuthContext.Provider>
   );

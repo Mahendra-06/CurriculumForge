@@ -1,9 +1,11 @@
+import secrets
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.errors import AppError
 from app.core.security import (
@@ -16,6 +18,7 @@ from app.core.security import (
 )
 from app.models import RefreshToken, User
 from app.schemas.auth import (
+    GoogleLoginRequest,
     LoginRequest,
     LogoutRequest,
     RefreshRequest,
@@ -73,6 +76,57 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> TokenResponse
     user = db.scalar(select(User).where(User.email == normalized_email))
     if user is None or not verify_password(payload.password, user.password_hash):
         raise AppError("invalid_credentials", "Invalid email or password", status_code=401)
+    return _issue_tokens(db, user)
+
+
+def verify_google_id_token(token: str, client_id: str) -> dict:
+    """Verify a Google ID token using google-auth."""
+    from google.auth.transport import requests as google_requests
+    from google.oauth2 import id_token as google_id_token
+
+    return google_id_token.verify_oauth2_token(
+        token,
+        google_requests.Request(),
+        client_id,
+    )
+
+
+@router.post("/google", response_model=TokenResponse)
+def google_login(payload: GoogleLoginRequest, db: Session = Depends(get_db)) -> TokenResponse:
+    """Sign in or register an educator using a verified Google ID token."""
+    settings = get_settings()
+    if not settings.google_client_id:
+        raise AppError(
+            "google_oauth_not_configured",
+            "GOOGLE_CLIENT_ID is not configured on the server.",
+            status_code=503,
+        )
+
+    try:
+        claims = verify_google_id_token(payload.id_token, settings.google_client_id)
+    except Exception as exc:
+        raise AppError("invalid_google_token", "Invalid or expired Google token", status_code=401) from exc
+
+    if not claims.get("email_verified"):
+        raise AppError("email_not_verified", "Google account email is not verified", status_code=401)
+
+    email = str(claims.get("email", "")).strip().lower()
+    if not email:
+        raise AppError("invalid_google_token", "Google token did not include an email", status_code=401)
+
+    user = db.scalar(select(User).where(User.email == email))
+    if user is None:
+        name = str(claims.get("name") or email.split("@")[0]).strip()[:120]
+        user = User(
+            email=email,
+            password_hash=hash_password(secrets.token_urlsafe(32)),
+            name=name,
+            role="educator",
+        )
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+
     return _issue_tokens(db, user)
 
 

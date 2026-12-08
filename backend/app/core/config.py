@@ -38,6 +38,8 @@ class Settings(BaseSettings):
     serper_api_key: str = ""
     web_search_timeout_seconds: int = 8
 
+    google_client_id: str = ""
+
     model_config = SettingsConfigDict(
         env_file=(".env", "../.env"),
         env_file_encoding="utf-8",

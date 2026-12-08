@@ -1,5 +1,7 @@
 from fastapi.testclient import TestClient
 
+from app.core.config import get_settings
+
 
 def test_register_login_me_refresh_logout(client: TestClient) -> None:
     # Register
@@ -61,3 +63,56 @@ def test_register_login_me_refresh_logout(client: TestClient) -> None:
 
     after_logout = client.post("/api/v1/auth/refresh", json={"refresh_token": new_refresh})
     assert after_logout.status_code == 401
+
+
+def test_google_login_flow(client: TestClient, monkeypatch) -> None:
+    # 1. Missing GOOGLE_CLIENT_ID returns 503
+    monkeypatch.setenv("GOOGLE_CLIENT_ID", "")
+    get_settings.cache_clear()
+    try:
+        res_unconfigured = client.post(
+            "/api/v1/auth/google",
+            json={"id_token": "dummy-google-id-token-value-123456"},
+        )
+        assert res_unconfigured.status_code == 503
+
+        # 2. Configured client ID + valid Google claims creates/signs in user
+        monkeypatch.setenv("GOOGLE_CLIENT_ID", "test-google-client-id.apps.googleusercontent.com")
+        get_settings.cache_clear()
+
+        def _mock_verify(token: str, client_id: str) -> dict:
+            if token == "unverified-token-value-123456":
+                return {"email": "unverified@example.com", "email_verified": False}
+            return {
+                "email": "GoogleUser@Example.com",
+                "email_verified": True,
+                "name": "Google Educator",
+            }
+
+        monkeypatch.setattr("app.api.auth.verify_google_id_token", _mock_verify)
+
+        unverified = client.post(
+            "/api/v1/auth/google",
+            json={"id_token": "unverified-token-value-123456"},
+        )
+        assert unverified.status_code == 401
+
+        first = client.post(
+            "/api/v1/auth/google",
+            json={"id_token": "valid-google-id-token-value-123456"},
+        )
+        assert first.status_code == 200
+        data1 = first.json()
+        assert data1["user"]["email"] == "googleuser@example.com"
+        assert data1["user"]["name"] == "Google Educator"
+        assert data1["access_token"]
+
+        # Second login reuses the same user ID
+        second = client.post(
+            "/api/v1/auth/google",
+            json={"id_token": "valid-google-id-token-value-123456"},
+        )
+        assert second.status_code == 200
+        assert second.json()["user"]["id"] == data1["user"]["id"]
+    finally:
+        get_settings.cache_clear()

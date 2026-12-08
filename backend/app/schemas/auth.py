@@ -22,6 +22,10 @@ class LogoutRequest(BaseModel):
     refresh_token: str = Field(min_length=10)
 
 
+class GoogleLoginRequest(BaseModel):
+    id_token: str = Field(min_length=20)
+
+
 class UserResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
