@@ -22,6 +22,7 @@ from app.services.chunking import extract_text_from_bytes
 from app.services.groq_client import GroqClient
 from app.services.retrieval_service import ingest_document, retrieve_hybrid_context
 from app.services.vector_store import VectorStore, get_vector_store
+from app.services.web_search_service import verify_course_title_exists
 
 router = APIRouter(tags=["briefs"])
 
@@ -89,6 +90,12 @@ async def create_brief_draft(
     else:
         body = await request.json()
         req = BriefDraftRequest.model_validate(body)
+
+    is_valid_title, reason = await verify_course_title_exists(
+        req.title, has_syllabus=bool(req.syllabus_text.strip())
+    )
+    if not is_valid_title:
+        raise AppError("invalid_course_title", reason, status_code=422)
 
     retrieved = await retrieve_hybrid_context(
         db,

@@ -128,3 +128,42 @@ async def search_external_sources(query: str, max_results: int = 5) -> list[dict
 
     _web_cache[cache_key] = (now, results)
     return results
+
+
+def is_likely_gibberish(title: str) -> bool:
+    """Detect obvious keyboard-mash or non-word course titles."""
+    cleaned = re.sub(r"[^a-zA-Z\s]", "", title).strip().lower()
+    if len(cleaned) < 2:
+        return True
+    words = cleaned.split()
+    # Single word with >= 5 chars and no vowels (e.g. 'sdfghhjk', 'bcdfg')
+    if len(words) == 1 and len(words[0]) >= 5 and not re.search(r"[aeiouy]", words[0]):
+        return True
+    # Repeated same character (e.g. 'aaaaaa')
+    if len(set(cleaned.replace(" ", ""))) <= 2 and len(cleaned) >= 4:
+        return True
+    return False
+
+
+async def verify_course_title_exists(title: str, has_syllabus: bool = False) -> tuple[bool, str]:
+    """Verify via gibberish heuristics and live web search that a course title is a real subject."""
+    if has_syllabus:
+        return True, ""
+    if is_likely_gibberish(title):
+        return (
+            False,
+            f"Course title '{title}' does not appear to be a valid subject. Please enter a real course title.",
+        )
+
+    settings = get_settings()
+    if not settings.external_search_enabled:
+        return True, ""
+
+    hits = await search_external_sources(f"{title} course syllabus", max_results=3)
+    if not hits:
+        return (
+            False,
+            f"Could not verify '{title}' as a recognized course or subject on the web. "
+            "Please enter a clearer course title.",
+        )
+    return True, ""

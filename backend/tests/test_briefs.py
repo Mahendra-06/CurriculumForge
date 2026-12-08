@@ -190,7 +190,11 @@ def test_locked_unit_order_validator() -> None:
     assert any("Locked or extracted unit titles/order" in i.message for i in report.issues)
 
 
-def test_brief_api_fixture_a_and_b(db_session: Session) -> None:
+def test_brief_api_fixture_a_and_b(db_session: Session, monkeypatch) -> None:
+    async def _always_valid_title(title: str, has_syllabus: bool = False) -> tuple[bool, str]:
+        return True, ""
+
+    monkeypatch.setattr("app.api.briefs.verify_course_title_exists", _always_valid_title)
     fixtures = _load_fixtures()
     app = create_app()
     test_store = VectorStore(persist_dir="./tmp_test_chroma", collection_name="test_briefs")
@@ -264,3 +268,26 @@ def test_brief_api_fixture_a_and_b(db_session: Session) -> None:
         save_res = client.put(f"/api/v1/courses/{course_id}/brief", json={"brief": brief_b}, headers=headers)
         assert save_res.status_code == 200
         assert save_res.json()["version"] == 1
+
+
+def test_gibberish_course_title_rejected(client: TestClient) -> None:
+    reg = client.post(
+        "/api/v1/auth/register",
+        json={"email": "gib@example.com", "password": "Password123!", "name": "Tester"},
+    )
+    headers = {"Authorization": f"Bearer {reg.json()['access_token']}"}
+
+    res = client.post(
+        "/api/v1/courses/brief/draft",
+        json={
+            "title": "sdfghhjk",
+            "description": "",
+            "preset": "university",
+            "level": "beginner",
+            "duration_weeks": 12,
+            "hours_per_week": 4,
+        },
+        headers=headers,
+    )
+    assert res.status_code == 422
+    assert res.json()["code"] == "invalid_course_title"
