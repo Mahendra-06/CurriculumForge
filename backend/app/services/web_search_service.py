@@ -2,6 +2,7 @@ import html
 import logging
 import re
 import time
+from difflib import SequenceMatcher
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 
@@ -189,9 +190,17 @@ async def verify_course_title_exists(
     title_words = [w for w in re.findall(r"[a-zA-Z]{3,}", title.lower())]
     for hit in hits:
         text = f"{hit.get('title', '')} {hit.get('snippet', '')}".lower()
-        has_title_word = any(w in text for w in title_words) if title_words else True
+        text_words = set(re.findall(r"[a-zA-Z]{3,}", text))
+        has_title_match = (
+            any(
+                w in text or any(SequenceMatcher(None, w, tw).ratio() >= 0.72 for tw in text_words)
+                for w in title_words
+            )
+            if title_words
+            else True
+        )
         has_edu_keyword = any(kw in text for kw in _EDU_KEYWORDS)
-        if has_title_word and has_edu_keyword:
+        if has_title_match and has_edu_keyword:
             return True, ""
 
     return (
