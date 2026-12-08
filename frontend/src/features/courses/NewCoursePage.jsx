@@ -353,7 +353,9 @@ export function NewCoursePage() {
                 <span>{DRAFT_MESSAGES[draftMsgIdx]}</span>
               </div>
             ) : (
-              <span className="text-xs text-slate-500">Draft autosaved per user</span>
+              <span className="text-xs text-slate-500">
+                Draft autosaved per user · Course text is processed via Groq Cloud API
+              </span>
             )}
             <button
               type="submit"
