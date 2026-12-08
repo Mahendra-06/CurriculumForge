@@ -36,7 +36,7 @@ export function AuthPage() {
         callback: async (response) => {
           setServerError(null);
           try {
-            await loginWithGoogle(response.credential);
+            await loginWithGoogle(response.credential, mode);
             showToast("Signed in with Google!", "success");
             navigate("/dashboard");
           } catch (err) {
@@ -64,7 +64,7 @@ export function AuthPage() {
     script.defer = true;
     script.onload = initGoogle;
     document.body.appendChild(script);
-  }, [googleClientId, loginWithGoogle, navigate, showToast]);
+  }, [googleClientId, loginWithGoogle, mode, navigate, showToast]);
 
   const loginForm = useForm({ resolver: zodResolver(loginSchema) });
   const registerForm = useForm({ resolver: zodResolver(registerSchema) });

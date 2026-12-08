@@ -49,10 +49,10 @@ export function AuthProvider({ children }) {
     setUser(data.user);
   }, []);
 
-  const loginWithGoogle = useCallback(async (idToken) => {
+  const loginWithGoogle = useCallback(async (idToken, mode = "auto") => {
     const data = await apiFetch("/auth/google", {
       method: "POST",
-      body: JSON.stringify({ id_token: idToken }),
+      body: JSON.stringify({ id_token: idToken, mode }),
     });
     setStoredTokens(data.access_token, data.refresh_token);
     setUser(data.user);

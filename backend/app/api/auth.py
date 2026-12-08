@@ -115,6 +115,18 @@ def google_login(payload: GoogleLoginRequest, db: Session = Depends(get_db)) -> 
         raise AppError("invalid_google_token", "Google token did not include an email", status_code=401)
 
     user = db.scalar(select(User).where(User.email == email))
+    if payload.mode == "register" and user is not None:
+        raise AppError(
+            "email_taken",
+            "An account with this email already exists. Please sign in.",
+            status_code=409,
+        )
+    if payload.mode == "login" and user is None:
+        raise AppError(
+            "account_not_found",
+            "No account found for this email. Please create an account first.",
+            status_code=404,
+        )
     if user is None:
         name = str(claims.get("name") or email.split("@")[0]).strip()[:120]
         user = User(

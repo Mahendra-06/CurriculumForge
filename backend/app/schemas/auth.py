@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
@@ -24,6 +25,7 @@ class LogoutRequest(BaseModel):
 
 class GoogleLoginRequest(BaseModel):
     id_token: str = Field(min_length=20)
+    mode: Literal["login", "register", "auto"] = "auto"
 
 
 class UserResponse(BaseModel):
