@@ -1,5 +1,5 @@
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
-import { BookOpen, Library, LogOut, Moon, PlusCircle, Sun } from "lucide-react";
+import { BookOpen, Library, LogOut, Moon, Activity, PlusCircle, Sun } from "lucide-react";
 import { useAuth } from "../features/auth/AuthContext";
 
 export function ProtectedRoute({ children }) {
@@ -60,6 +60,10 @@ export function AppLayout({ children }) {
                 <Link to="/library" className={navLinkClass("/library")}>
                   <Library className="h-4 w-4" />
                   Library
+                </Link>
+                <Link to="/monitoring" className={navLinkClass("/monitoring")}>
+                  <Activity className="h-4 w-4" />
+                  Monitoring
                 </Link>
               </nav>
             )}

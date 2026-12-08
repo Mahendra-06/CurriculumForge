@@ -10,6 +10,7 @@ from app.api.export_share import router as export_share_router
 from app.api.generation import router as generation_router
 from app.api.health import router as health_router
 from app.api.library import router as library_router
+from app.api.monitoring import router as monitoring_router
 from app.api.versions import router as versions_router
 from app.core.config import get_settings
 from app.core.errors import register_exception_handlers
@@ -59,6 +60,7 @@ def create_app() -> FastAPI:
     app.include_router(versions_router, prefix="/api/v1")
     app.include_router(library_router, prefix="/api/v1")
     app.include_router(export_share_router, prefix="/api/v1")
+    app.include_router(monitoring_router, prefix="/api/v1")
     setup_metrics(app)
     return app
 

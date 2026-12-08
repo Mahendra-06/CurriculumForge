@@ -11,6 +11,7 @@ import { NewCoursePage } from "./features/courses/NewCoursePage";
 import { VersionHistoryPage } from "./features/editor/VersionHistoryPage";
 import { GenerationProgressPage } from "./features/generation/GenerationProgressPage";
 import { LibraryPage } from "./features/library/LibraryPage";
+import { MonitoringPage } from "./features/monitoring/MonitoringPage";
 import { SharedCurriculumPage } from "./features/courses/SharedCurriculumPage";
 
 const queryClient = new QueryClient({
@@ -78,6 +79,14 @@ export function App() {
                   element={
                     <ProtectedRoute>
                       <LibraryPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/monitoring"
+                  element={
+                    <ProtectedRoute>
+                      <MonitoringPage />
                     </ProtectedRoute>
                   }
                 />
