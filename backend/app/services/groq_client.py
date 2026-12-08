@@ -38,7 +38,7 @@ class GroqClient:
         user_prompt: str,
         model: str,
         temperature: float = 0.2,
-        max_retries: int = 3,
+        max_retries: int = 4,
     ) -> GroqResponse:
         """Send a chat completion request expecting a JSON object response."""
         if not self.api_key:
@@ -48,86 +48,100 @@ class GroqClient:
                 status_code=503,
             )
 
+        settings = get_settings()
+        fallback_models = [model]
+        for candidate in ("qwen/qwen3.8-27b", settings.groq_fast_model):
+            if candidate and candidate not in fallback_models:
+                fallback_models.append(candidate)
+
         url = f"{self.base_url}/chat/completions"
         headers = {
             "Authorization": f"Bearer {self.api_key}",
             "Content-Type": "application/json",
         }
-        payload: dict[str, Any] = {
-            "model": model,
-            "temperature": temperature,
-            "max_tokens": 4096,
-            "response_format": {"type": "json_object"},
-            "messages": [
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt},
-            ],
-        }
 
         last_error: Exception | None = None
-        for attempt in range(max_retries):
-            start = time.perf_counter()
-            try:
-                async with httpx.AsyncClient(timeout=self.timeout) as client:
-                    resp = await client.post(url, headers=headers, json=payload)
+        for active_model in fallback_models:
+            payload: dict[str, Any] = {
+                "model": active_model,
+                "temperature": temperature,
+                "max_tokens": 4096,
+                "response_format": {"type": "json_object"},
+                "messages": [
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_prompt},
+                ],
+            }
 
-                latency_ms = int((time.perf_counter() - start) * 1000)
+            for attempt in range(max_retries):
+                start = time.perf_counter()
+                try:
+                    async with httpx.AsyncClient(timeout=self.timeout) as client:
+                        resp = await client.post(url, headers=headers, json=payload)
 
-                if resp.status_code == 400 and "json_validate_failed" in resp.text and "response_format" in payload:
-                    logger.warning("Groq json_validate_failed on %s; retrying without response_format", model)
-                    payload.pop("response_format", None)
-                    last_error = AppError("groq_json_validate_failed", resp.text[:300], status_code=502)
-                    continue
+                    latency_ms = int((time.perf_counter() - start) * 1000)
 
-                if resp.status_code == 429 or resp.status_code >= 500:
-                    wait_s = min(2**attempt, 8)
-                    logger.warning(
-                        "Groq transient status %s on model %s; retrying in %ss",
-                        resp.status_code,
-                        model,
-                        wait_s,
+                    if resp.status_code == 400 and "json_validate_failed" in resp.text and "response_format" in payload:
+                        logger.warning("Groq json_validate_failed on %s; retrying without response_format", active_model)
+                        payload.pop("response_format", None)
+                        last_error = AppError("groq_json_validate_failed", resp.text[:300], status_code=502)
+                        continue
+
+                    if resp.status_code == 429 or resp.status_code >= 500:
+                        retry_after = resp.headers.get("retry-after")
+                        if retry_after and retry_after.isdigit():
+                            wait_s = min(int(retry_after) + 1, 20)
+                        else:
+                            wait_s = min(2 ** (attempt + 1), 12)
+                        logger.warning(
+                            "Groq transient status %s on model %s; retrying in %ss",
+                            resp.status_code,
+                            active_model,
+                            wait_s,
+                        )
+                        await asyncio.sleep(wait_s)
+                        last_error = AppError(
+                            "groq_rate_limited" if resp.status_code == 429 else "groq_upstream_error",
+                            f"Groq API returned HTTP {resp.status_code}",
+                            status_code=502,
+                        )
+                        continue
+
+                    if resp.status_code >= 400:
+                        raise AppError(
+                            "groq_request_error",
+                            f"Groq API error ({resp.status_code}): {resp.text[:300]}",
+                            status_code=502,
+                        )
+
+                    data = resp.json()
+                    raw_text = data["choices"][0]["message"]["content"]
+                    parsed = _extract_json(raw_text)
+                    usage = data.get("usage") or {}
+                    return GroqResponse(
+                        content=parsed,
+                        tokens_in=int(usage.get("prompt_tokens", 0)),
+                        tokens_out=int(usage.get("completion_tokens", 0)),
+                        latency_ms=latency_ms,
+                        model=data.get("model", active_model),
                     )
+                except (httpx.TimeoutException, httpx.TransportError) as exc:
+                    last_error = exc
+                    wait_s = min(2 ** (attempt + 1), 10)
+                    logger.warning("Groq network error (%s); retrying in %ss", exc, wait_s)
                     await asyncio.sleep(wait_s)
-                    last_error = AppError(
-                        "groq_rate_limited" if resp.status_code == 429 else "groq_upstream_error",
-                        f"Groq API returned HTTP {resp.status_code}",
-                        status_code=502,
-                    )
-                    continue
-
-                if resp.status_code >= 400:
+                except (KeyError, ValueError, json.JSONDecodeError) as exc:
                     raise AppError(
-                        "groq_request_error",
-                        f"Groq API error ({resp.status_code}): {resp.text[:300]}",
+                        "groq_invalid_json",
+                        f"Model returned invalid JSON: {exc}",
                         status_code=502,
-                    )
+                    ) from exc
 
-                data = resp.json()
-                raw_text = data["choices"][0]["message"]["content"]
-                parsed = _extract_json(raw_text)
-                usage = data.get("usage") or {}
-                return GroqResponse(
-                    content=parsed,
-                    tokens_in=int(usage.get("prompt_tokens", 0)),
-                    tokens_out=int(usage.get("completion_tokens", 0)),
-                    latency_ms=latency_ms,
-                    model=data.get("model", model),
-                )
-            except (httpx.TimeoutException, httpx.TransportError) as exc:
-                last_error = exc
-                wait_s = min(2**attempt, 8)
-                logger.warning("Groq network error (%s); retrying in %ss", exc, wait_s)
-                await asyncio.sleep(wait_s)
-            except (KeyError, ValueError, json.JSONDecodeError) as exc:
-                raise AppError(
-                    "groq_invalid_json",
-                    f"Model returned invalid JSON: {exc}",
-                    status_code=502,
-                ) from exc
+            logger.warning("Model %s exhausted retries; trying fallback if available.", active_model)
 
         raise AppError(
             "groq_unavailable",
-            f"Groq API failed after {max_retries} attempts: {last_error}",
+            f"Groq API failed after retries and fallbacks: {last_error}",
             status_code=503,
         )
 
