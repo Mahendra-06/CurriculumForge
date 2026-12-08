@@ -34,6 +34,10 @@ class Settings(BaseSettings):
     mlflow_tracking_uri: str = "sqlite:///./data/mlflow.db"
     mlflow_experiment_name: str = "curriculum-forge"
 
+    external_search_enabled: bool = True
+    serper_api_key: str = ""
+    web_search_timeout_seconds: int = 8
+
     model_config = SettingsConfigDict(
         env_file=(".env", "../.env"),
         env_file_encoding="utf-8",

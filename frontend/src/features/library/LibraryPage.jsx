@@ -6,7 +6,9 @@ import { useToast } from "../../components/ToastContext";
 
 export function LibraryPage() {
   const [searchQuery, setSearchQuery] = useState("");
+  const [searchMode, setSearchMode] = useState("hybrid");
   const [searchResults, setSearchResults] = useState([]);
+  const [webResults, setWebResults] = useState([]);
   const [title, setTitle] = useState("");
   const [subject, setSubject] = useState("computer-science");
   const [level, setLevel] = useState("intermediate");
@@ -51,8 +53,19 @@ export function LibraryPage() {
     e.preventDefault();
     if (!searchQuery.trim()) return;
     try {
-      const res = await apiFetch(`/library/search?q=${encodeURIComponent(searchQuery.trim())}`);
-      setSearchResults(res.results || []);
+      const q = encodeURIComponent(searchQuery.trim());
+      if (searchMode === "local" || searchMode === "hybrid") {
+        const res = await apiFetch(`/library/search?q=${q}`);
+        setSearchResults(res.results || []);
+      } else {
+        setSearchResults([]);
+      }
+      if (searchMode === "web" || searchMode === "hybrid") {
+        const wres = await apiFetch(`/library/web-search?q=${q}`);
+        setWebResults(wres.results || []);
+      } else {
+        setWebResults([]);
+      }
     } catch {
       showToast("Search failed", "error");
     }
@@ -127,14 +140,34 @@ export function LibraryPage() {
         <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4 dark:border-slate-800 dark:bg-slate-900">
           <h2 className="font-semibold flex items-center gap-2">
             <Search className="h-4 w-4 text-indigo-600" />
-            Semantic Search
+            Hybrid Semantic &amp; Web Search
           </h2>
+          <div className="flex gap-1.5 text-xs">
+            {[
+              { id: "hybrid", label: "Hybrid (Local + Web)" },
+              { id: "local", label: "Local ChromaDB" },
+              { id: "web", label: "Live Web" },
+            ].map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => setSearchMode(m.id)}
+                className={`rounded-full px-2.5 py-1 font-medium border ${
+                  searchMode === m.id
+                    ? "border-indigo-600 bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300"
+                    : "border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-300"
+                }`}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
           <form onSubmit={handleSearch} className="flex gap-2">
             <input
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search concepts, skills, or standards..."
+              placeholder="Search concepts, industry skills, or standards..."
               className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
             />
             <button
@@ -148,9 +181,22 @@ export function LibraryPage() {
             {searchResults.map((r) => (
               <div key={r.chunk_id} className="rounded-xl bg-slate-50 p-3 text-xs dark:bg-slate-800/60">
                 <div className="font-semibold text-indigo-600 dark:text-indigo-400">
-                  {r.document_title} ({r.license})
+                  [Local] {r.document_title} ({r.license})
                 </div>
                 <p className="mt-1 text-slate-600 dark:text-slate-300">{r.text}</p>
+              </div>
+            ))}
+            {webResults.map((w) => (
+              <div key={w.source_id} className="rounded-xl bg-sky-50/70 p-3 text-xs dark:bg-sky-950/30">
+                <a
+                  href={w.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-semibold text-sky-700 hover:underline dark:text-sky-300"
+                >
+                  [Web] {w.title}
+                </a>
+                <p className="mt-1 text-slate-600 dark:text-slate-300">{w.snippet}</p>
               </div>
             ))}
           </div>

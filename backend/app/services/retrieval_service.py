@@ -141,3 +141,35 @@ def retrieve_for_course(
         return search_library(db, query=query, top_k=6, vector_store=vector_store)
     except Exception:
         return []
+
+
+async def retrieve_hybrid_context(
+    db: Session,
+    course_data: dict[str, Any],
+    vector_store: VectorStore | None = None,
+    include_web: bool = True,
+) -> list[dict[str, Any]]:
+    """Combine local ChromaDB chunks with live external web search results."""
+    local_hits = retrieve_for_course(db, course_data, vector_store=vector_store)
+    if not include_web:
+        return local_hits
+
+    from app.services.web_search_service import search_external_sources
+
+    title = course_data.get("title", "")
+    focus = course_data.get("industry_focus", "")
+    web_query = f"{title} {focus} industry skills syllabus curriculum".strip()
+    web_hits = await search_external_sources(web_query, max_results=4)
+
+    normalized_web = [
+        {
+            "source_id": w["source_id"],
+            "document_title": w["title"],
+            "url": w["url"],
+            "license": "external_web",
+            "score": 0.8,
+            "text": f"[{w['title']} ({w['url']})] {w['snippet']}",
+        }
+        for w in web_hits
+    ]
+    return local_hits + normalized_web

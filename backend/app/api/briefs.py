@@ -20,7 +20,7 @@ from app.schemas.brief import (
 from app.services.brief_service import draft_design_brief, refine_design_brief
 from app.services.chunking import extract_text_from_bytes
 from app.services.groq_client import GroqClient
-from app.services.retrieval_service import ingest_document, retrieve_for_course
+from app.services.retrieval_service import ingest_document, retrieve_hybrid_context
 from app.services.vector_store import VectorStore, get_vector_store
 
 router = APIRouter(tags=["briefs"])
@@ -90,7 +90,7 @@ async def create_brief_draft(
         body = await request.json()
         req = BriefDraftRequest.model_validate(body)
 
-    retrieved = retrieve_for_course(
+    retrieved = await retrieve_hybrid_context(
         db,
         {"title": req.title, "level": req.level, "industry_focus": req.description},
         vector_store=vector_store,

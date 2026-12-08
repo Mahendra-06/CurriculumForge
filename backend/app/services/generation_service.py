@@ -230,11 +230,27 @@ async def run_generation_pipeline(
         overview = res1.content["overview"]
         outcomes = res1.content["outcomes"]
 
-        # Optional RAG retrieval before Units
+        # Optional Hybrid RAG retrieval (local ChromaDB + live external web) before Units
         retrieved_chunks: list[dict[str, Any]] = []
         if retrieval_fn is not None:
             with session_factory() as db:
                 retrieved_chunks = retrieval_fn(db, course_data)
+        try:
+            from app.services.web_search_service import search_external_sources
+
+            web_query = f"{course_data.get('title', '')} {course_data.get('industry_focus', '')} industry skills syllabus".strip()
+            web_hits = await search_external_sources(web_query, max_results=4)
+            for w in web_hits:
+                retrieved_chunks.append(
+                    {
+                        "source_id": w["source_id"],
+                        "document_title": w["title"],
+                        "url": w["url"],
+                        "text": f"[{w['title']} ({w['url']})] {w['snippet']}",
+                    }
+                )
+        except Exception:
+            pass
 
         # Stage 2: Units & Topics
         if await _check_cancelled():

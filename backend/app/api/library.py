@@ -15,6 +15,7 @@ from app.services.retrieval_service import (
     search_library,
 )
 from app.services.vector_store import VectorStore, get_vector_store
+from app.services.web_search_service import search_external_sources
 
 router = APIRouter(prefix="/library", tags=["library"])
 
@@ -45,6 +46,19 @@ class LibrarySearchResult(BaseModel):
 class LibrarySearchResponse(BaseModel):
     query: str
     results: list[LibrarySearchResult]
+
+
+class WebSearchResult(BaseModel):
+    source_id: str
+    title: str
+    url: str
+    snippet: str
+    source_type: str
+
+
+class WebSearchResponse(BaseModel):
+    query: str
+    results: list[WebSearchResult]
 
 
 @router.get("/documents", response_model=list[ReferenceDocumentResponse])
@@ -111,4 +125,18 @@ def search_documents(
     return LibrarySearchResponse(
         query=q,
         results=[LibrarySearchResult(**r) for r in results],
+    )
+
+
+@router.get("/web-search", response_model=WebSearchResponse)
+async def search_web_sources(
+    q: str = Query(..., min_length=2, max_length=200),
+    max_results: int = Query(default=5, ge=1, le=10),
+    _current_user: User = Depends(get_current_user),
+) -> WebSearchResponse:
+    """Live external web search for industry-aligned syllabi, skills, and references."""
+    results = await search_external_sources(q, max_results=max_results)
+    return WebSearchResponse(
+        query=q,
+        results=[WebSearchResult(**r) for r in results],
     )

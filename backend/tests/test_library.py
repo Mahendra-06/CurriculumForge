@@ -68,3 +68,31 @@ def test_library_upload_search_and_delete(db_session: Session) -> None:
         ).all()
         assert len(remaining_chunks) == 0
         assert len(test_store._memory_docs) == 0
+
+
+def test_web_search_endpoint_with_mock(client: TestClient, monkeypatch) -> None:
+    async def _fake_search(query: str, max_results: int = 5):
+        return [
+            {
+                "source_id": "web:1",
+                "title": f"Industry Guide for {query}",
+                "url": "https://example.org/syllabus",
+                "snippet": "Core industry competencies and practical labs.",
+                "source_type": "web_verified",
+            }
+        ]
+
+    monkeypatch.setattr("app.api.library.search_external_sources", _fake_search)
+
+    reg = client.post(
+        "/api/v1/auth/register",
+        json={"email": "web@example.com", "password": "Password123!", "name": "Web Tester"},
+    )
+    headers = {"Authorization": f"Bearer {reg.json()['access_token']}"}
+
+    res = client.get("/api/v1/library/web-search?q=MLOps", headers=headers)
+    assert res.status_code == 200
+    data = res.json()
+    assert data["query"] == "MLOps"
+    assert len(data["results"]) == 1
+    assert data["results"][0]["url"] == "https://example.org/syllabus"
