@@ -20,7 +20,7 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install fastapi "uvicorn[standard]" pydantic pydantic-settings python-multipart sqlalchemy alembic pyjwt argon2-cffi email-validator httpx python-docx fpdf2 pypdf prometheus-client prometheus-fastapi-instrumentator pytest pytest-asyncio ruff
+          pip install fastapi "uvicorn[standard]" pydantic pydantic-settings python-multipart sqlalchemy alembic pyjwt argon2-cffi email-validator httpx python-docx fpdf2 pypdf mlflow prometheus-client prometheus-fastapi-instrumentator pytest pytest-asyncio ruff
       - name: Lint
         run: ruff check .
       - name: Test
