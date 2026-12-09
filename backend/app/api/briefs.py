@@ -54,6 +54,8 @@ async def create_brief_draft(
         level = str(form.get("level", "intermediate")).strip() or "intermediate"
         duration_weeks = int(form.get("duration_weeks", 12))
         hours_per_week = int(form.get("hours_per_week", 4))
+        num_units = max(2, min(12, int(form.get("num_units", 5))))
+        accreditation_standard = str(form.get("accreditation_standard", "NEP 2020")).strip() or "NEP 2020"
         syllabus_text = str(form.get("syllabus_text", ""))
         syllabus_url = str(form.get("syllabus_url", ""))
         upload = form.get("syllabus_file")
@@ -84,6 +86,8 @@ async def create_brief_draft(
             level=level,  # type: ignore[arg-type]
             duration_weeks=duration_weeks,
             hours_per_week=hours_per_week,
+            num_units=num_units,
+            accreditation_standard=accreditation_standard,
             syllabus_text=syllabus_text,
             syllabus_url=syllabus_url,
         )

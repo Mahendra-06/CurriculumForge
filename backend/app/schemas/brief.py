@@ -137,6 +137,8 @@ class BriefDraftRequest(BaseModel):
     level: Literal["beginner", "intermediate", "advanced"] = "intermediate"
     duration_weeks: int = Field(default=12, ge=1, le=52)
     hours_per_week: int = Field(default=4, ge=1, le=60)
+    num_units: int = Field(default=5, ge=2, le=12)
+    accreditation_standard: str = Field(default="NEP 2020", max_length=120)
     syllabus_text: str = Field(default="", max_length=30000)
     syllabus_url: str = Field(default="", max_length=1024)
 

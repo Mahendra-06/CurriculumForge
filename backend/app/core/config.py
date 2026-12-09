@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     embedding_model_name: str = "sentence-transformers/all-MiniLM-L6-v2"
 
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+    public_app_url: str = ""
 
     daily_generations_per_user: int = 50
     daily_regenerations_per_user: int = 100

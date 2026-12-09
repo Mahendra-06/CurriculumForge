@@ -38,24 +38,27 @@ export function AuthProvider({ children }) {
     });
     setStoredTokens(data.access_token, data.refresh_token);
     setUser(data.user);
+    return data.user;
   }, []);
 
-  const register = useCallback(async (name, email, password) => {
+  const register = useCallback(async (name, email, password, role = "educator") => {
     const data = await apiFetch("/auth/register", {
       method: "POST",
-      body: JSON.stringify({ name, email, password }),
+      body: JSON.stringify({ name, email, password, role }),
     });
     setStoredTokens(data.access_token, data.refresh_token);
     setUser(data.user);
+    return data.user;
   }, []);
 
-  const loginWithGoogle = useCallback(async (idToken, mode = "auto") => {
+  const loginWithGoogle = useCallback(async (idToken, mode = "auto", role = "educator") => {
     const data = await apiFetch("/auth/google", {
       method: "POST",
-      body: JSON.stringify({ id_token: idToken, mode }),
+      body: JSON.stringify({ id_token: idToken, mode, role }),
     });
     setStoredTokens(data.access_token, data.refresh_token);
     setUser(data.user);
+    return data.user;
   }, []);
 
   const logout = useCallback(async () => {

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Lock, RefreshCw, Sparkles, Unlock, AlertTriangle, Check, Edit3 } from "lucide-react";
+import { Lock, RefreshCw, Sparkles, Unlock, AlertTriangle, Check, Edit3, Loader2, Plus, Trash2 } from "lucide-react";
 import { apiFetch, ApiError } from "../../api/client";
 import { useToast } from "../../components/ToastContext";
 
@@ -526,6 +526,14 @@ export function DesignBriefStage({
             onToggleLock={() => toggleCardLock("outcomes_section", "target_skills")}
             onRegenerate={(inst) => runRefine({ instruction: inst, targetCard: "outcomes_section", targetField: "target_skills" })}
           />
+          <BriefFieldRow
+            label="Accreditation / Standards Alignment"
+            field={brief.outcomes_section.standards_alignment}
+            isList
+            onChangeValue={(v) => updateCardField("outcomes_section", "standards_alignment", v)}
+            onToggleLock={() => toggleCardLock("outcomes_section", "standards_alignment")}
+            onRegenerate={(inst) => runRefine({ instruction: inst, targetCard: "outcomes_section", targetField: "standards_alignment" })}
+          />
           <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-800/40">
             <div className="flex items-center gap-2 mb-1.5">
               <span className="text-xs font-semibold">Course Outcomes</span>
@@ -546,6 +554,9 @@ export function DesignBriefStage({
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <h3 className="font-semibold">e. Unit Skeleton</h3>
+              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                {brief.units.value.length} units
+              </span>
               <ProvenanceBadge field={brief.units} />
             </div>
             <div className="flex items-center gap-2">
@@ -573,17 +584,74 @@ export function DesignBriefStage({
             </div>
           </div>
           <div className="space-y-2">
-            {brief.units.value.map((u) => (
-              <div key={u.id} className="rounded-xl bg-slate-50 p-3 text-xs dark:bg-slate-800/60">
-                <div className="font-semibold">
-                  {u.id}: {u.title} ({u.hours}h)
+            {brief.units.value.map((u, idx) => (
+              <div key={u.id} className="flex items-start justify-between gap-2 rounded-xl bg-slate-50 p-3 text-xs dark:bg-slate-800/60">
+                <div className="min-w-0 flex-1">
+                  <div className="font-semibold">
+                    {u.id}: {u.title} ({u.hours}h)
+                  </div>
+                  <div className="mt-1 text-slate-600 dark:text-slate-300">
+                    Topics: {(u.topics || []).join(", ")}
+                  </div>
                 </div>
-                <div className="mt-1 text-slate-600 dark:text-slate-300">
-                  Topics: {(u.topics || []).join(", ")}
-                </div>
+                <button
+                  type="button"
+                  disabled={brief.units.locked || brief.units.value.length <= 2}
+                  onClick={() =>
+                    setBrief((prev) => {
+                      const remaining = prev.units.value.filter((_, i) => i !== idx);
+                      const totalHours =
+                        (prev.credits_hours?.duration_weeks?.value || 12) *
+                        (prev.credits_hours?.hours_per_week?.value || 4);
+                      const perUnit = Number(Math.max(1, totalHours / remaining.length).toFixed(1));
+                      const renumbered = remaining.map((item, i) => ({
+                        ...item,
+                        id: `U${i + 1}`,
+                        hours: perUnit,
+                      }));
+                      return {
+                        ...prev,
+                        units: { ...prev.units, source: "user", value: renumbered },
+                      };
+                    })
+                  }
+                  title={
+                    brief.units.locked
+                      ? "Unlock units to remove"
+                      : brief.units.value.length <= 2
+                      ? "Minimum 2 units required"
+                      : `Remove ${u.id}`
+                  }
+                  aria-label={`Remove ${u.id}`}
+                  className="rounded p-1 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-slate-400 dark:hover:bg-rose-950/50 dark:hover:text-rose-400"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
               </div>
             ))}
           </div>
+          <button
+            type="button"
+            disabled={refining || brief.units.locked || brief.units.value.length >= 12}
+            onClick={() => {
+              const nextCount = brief.units.value.length + 1;
+              const existingSummary = brief.units.value
+                .map((u) => `${u.id} (${u.title}: ${(u.topics || []).join(", ")})`)
+                .join("; ");
+              runRefine({
+                targetCard: "units",
+                instruction: `Add 1 new unit (U${nextCount}) to the units list for this course. Keep all existing ${brief.units.value.length} units intact, and generate a new unit title and 3-4 industry-aligned topics that do NOT match, repeat, or overlap with any existing unit titles or topics (${existingSummary}). Balance hours across all ${nextCount} units.`,
+              });
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-indigo-300 px-3 py-1.5 text-xs font-medium text-indigo-700 transition hover:bg-indigo-50 disabled:opacity-40 dark:border-indigo-700 dark:text-indigo-300 dark:hover:bg-indigo-950/50"
+          >
+            {refining ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Plus className="h-3.5 w-3.5" />
+            )}
+            {refining ? "Generating unique unit..." : `Add Unit (${brief.units.value.length}/12)`}
+          </button>
         </section>
 
         {/* Card F & G: Evaluation + Resources */}

@@ -68,37 +68,35 @@ def build_fallback_brief(req: BriefDraftRequest) -> DesignBrief:
         OutcomeSpec(id="CO4", statement=f"Design and present a complete project in {title_clean}", bloom_level="create"),
     ]
 
-    unit_hours = round(max(1.0, total_hours / 4), 1)
-    units = [
-        UnitSkeletonItem(
-            id="U1",
-            title=f"Foundations of {title_clean}",
-            topics=["Core terminology", "Key principles", "Environment setup"],
-            outcome_ids=["CO1"],
-            hours=unit_hours,
-        ),
-        UnitSkeletonItem(
-            id="U2",
-            title="Core Methods & Practice",
-            topics=["Structured workflows", "Guided exercises", "Common patterns"],
-            outcome_ids=["CO2"],
-            hours=unit_hours,
-        ),
-        UnitSkeletonItem(
-            id="U3",
-            title="Applied Analysis & Problem Solving",
-            topics=["Case studies", "Error analysis", "Optimization"],
-            outcome_ids=["CO3"],
-            hours=unit_hours,
-        ),
-        UnitSkeletonItem(
-            id="U4",
-            title="Capstone & Real-World Integration",
-            topics=["Project architecture", "Evaluation", "Presentation"],
-            outcome_ids=["CO4"],
-            hours=unit_hours,
-        ),
+    target_units = max(2, min(12, req.num_units))
+    unit_hours = round(max(1.0, total_hours / target_units), 1)
+    base_templates = [
+        (f"Foundations of {title_clean}", ["Core terminology", "Key principles", "Environment setup"], "CO1"),
+        ("Core Methods & Practice", ["Structured workflows", "Guided exercises", "Common patterns"], "CO2"),
+        ("Applied Analysis & Problem Solving", ["Case studies", "Error analysis", "Optimization"], "CO3"),
+        ("Industry Tools & Applied Workflows", ["Production patterns", "Testing & validation", "Best practices"], "CO2"),
+        ("Advanced Architecture & Scaling", ["System design", "Performance tuning", "Security & reliability"], "CO3"),
+        ("Capstone & Real-World Integration", ["Project architecture", "Evaluation", "Presentation"], "CO4"),
     ]
+    units: list[UnitSkeletonItem] = []
+    for idx in range(target_units):
+        if idx == 0:
+            tpl_title, tpl_topics, tpl_co = base_templates[0]
+        elif idx == target_units - 1:
+            tpl_title, tpl_topics, tpl_co = base_templates[-1]
+        else:
+            tpl_title, tpl_topics, tpl_co = base_templates[1 + ((idx - 1) % (len(base_templates) - 2))]
+            if idx >= len(base_templates) - 1:
+                tpl_title = f"{tpl_title} (Part {idx})"
+        units.append(
+            UnitSkeletonItem(
+                id=f"U{idx + 1}",
+                title=tpl_title,
+                topics=tpl_topics,
+                outcome_ids=[tpl_co],
+                hours=unit_hours,
+            )
+        )
 
     return DesignBrief(
         preset=preset,
@@ -219,7 +217,13 @@ def build_fallback_brief(req: BriefDraftRequest) -> DesignBrief:
                 rationale="Mapped to Bloom taxonomy levels.",
             ),
             standards_alignment=BriefField(
-                value=["Bloom's Taxonomy", "NEP 2020"] if is_uni else ["Industry Competency Framework"],
+                value=list(
+                    dict.fromkeys(
+                        ["Bloom's Taxonomy", req.accreditation_standard]
+                        if is_uni
+                        else [req.accreditation_standard, "Industry Competency Framework"]
+                    )
+                ),
                 source="ai_inferred",
                 confidence=0.8,
                 rationale="Standard pedagogical alignment for preset.",
@@ -241,7 +245,7 @@ def build_fallback_brief(req: BriefDraftRequest) -> DesignBrief:
             value=units,
             source="ai_inferred",
             confidence=0.78,
-            rationale="Balanced 4-unit progression covering all outcomes.",
+            rationale=f"Balanced {target_units}-unit progression covering all outcomes.",
         ),
         evaluation=EvaluationCard(
             internal_weight=BriefField(
@@ -396,6 +400,18 @@ def _hydrate_brief_from_llm(raw: dict[str, Any], req: BriefDraftRequest) -> Desi
     if internal_w + external_w != 100:
         external_w = max(0, 100 - internal_w)
 
+    raw_standards = raw.get("standards_alignment")
+    merged_standards: list[str] = []
+    if req.accreditation_standard and req.accreditation_standard.strip():
+        merged_standards.append(req.accreditation_standard.strip())
+    if isinstance(raw_standards, list):
+        for s in raw_standards:
+            val = str(s).strip()
+            if val and val not in merged_standards:
+                merged_standards.append(val)
+    if not merged_standards:
+        merged_standards = list(base.outcomes_section.standards_alignment.value)
+
     return DesignBrief(
         preset=req.preset,
         identity=CourseIdentityCard(
@@ -423,7 +439,12 @@ def _hydrate_brief_from_llm(raw: dict[str, Any], req: BriefDraftRequest) -> Desi
         outcomes_section=OutcomesCard(
             objectives=_field("objectives", raw.get("objectives"), base.outcomes_section.objectives, bool(req.description.strip())),
             outcomes=_field("outcomes", outcomes_val, base.outcomes_section.outcomes),
-            standards_alignment=_field("standards_alignment", raw.get("standards_alignment"), base.outcomes_section.standards_alignment),
+            standards_alignment=_field(
+                "standards_alignment",
+                merged_standards,
+                base.outcomes_section.standards_alignment,
+                bool(req.accreditation_standard.strip()),
+            ),
             industry_focus=_field("industry_focus", raw.get("industry_focus"), base.outcomes_section.industry_focus),
             target_skills=_field("target_skills", raw.get("target_skills"), base.outcomes_section.target_skills),
         ),

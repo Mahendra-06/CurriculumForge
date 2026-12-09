@@ -61,7 +61,7 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)) -> TokenRe
         email=normalized_email,
         password_hash=hash_password(payload.password),
         name=payload.name.strip(),
-        role="educator",
+        role=payload.role,
     )
     db.add(user)
     db.commit()
@@ -133,7 +133,7 @@ def google_login(payload: GoogleLoginRequest, db: Session = Depends(get_db)) -> 
             email=email,
             password_hash=hash_password(secrets.token_urlsafe(32)),
             name=name,
-            role="educator",
+            role=payload.role,
         )
         db.add(user)
         db.commit()

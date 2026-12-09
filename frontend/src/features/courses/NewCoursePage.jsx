@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useNavigate } from "react-router-dom";
-import { Loader2, Sparkles, Upload } from "lucide-react";
+import { Loader2, Sparkles, Upload, X } from "lucide-react";
 import { apiFetch, ApiError, getApiBase, getStoredTokens } from "../../api/client";
 import { useToast } from "../../components/ToastContext";
 import { useAuth } from "../auth/AuthContext";
@@ -29,6 +29,8 @@ const stage1Schema = z.object({
   level: z.enum(["beginner", "intermediate", "advanced"]).default("intermediate"),
   duration_weeks: z.coerce.number().int().min(1, "Min 1 week").max(52, "Max 52 weeks"),
   hours_per_week: z.coerce.number().int().min(1, "Min 1 hr/wk").max(60, "Max 60 hrs/wk"),
+  num_units: z.coerce.number().int().min(2, "Min 2 units").max(12, "Max 12 units"),
+  accreditation_standard: z.string().max(120).optional().default("NEP 2020"),
   syllabus_text: z.string().max(30000).optional().default(""),
   syllabus_url: z.string().max(1024).optional().default(""),
 });
@@ -39,6 +41,7 @@ export function NewCoursePage() {
 
   const [stage, setStage] = useState(1);
   const [syllabusFile, setSyllabusFile] = useState(null);
+  const syllabusInputRef = useRef(null);
   const [drafting, setDrafting] = useState(false);
   const [draftMsgIdx, setDraftMsgIdx] = useState(0);
   const [draftError, setDraftError] = useState(null);
@@ -69,6 +72,8 @@ export function NewCoursePage() {
       level: "intermediate",
       duration_weeks: 12,
       hours_per_week: 4,
+      num_units: 5,
+      accreditation_standard: "NEP 2020",
       syllabus_text: "",
       syllabus_url: "",
     },
@@ -112,6 +117,8 @@ export function NewCoursePage() {
         fd.append("level", values.level);
         fd.append("duration_weeks", String(values.duration_weeks));
         fd.append("hours_per_week", String(values.hours_per_week));
+        fd.append("num_units", String(values.num_units));
+        fd.append("accreditation_standard", values.accreditation_standard || "NEP 2020");
         fd.append("syllabus_text", values.syllabus_text || "");
         fd.append("syllabus_url", values.syllabus_url || "");
         fd.append("syllabus_file", syllabusFile);
@@ -260,7 +267,7 @@ export function NewCoursePage() {
             />
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div>
               <label htmlFor="course-level" className="block text-sm font-medium">
                 Level
@@ -307,6 +314,42 @@ export function NewCoursePage() {
                 </p>
               )}
             </div>
+            <div>
+              <label htmlFor="course-units" className="block text-sm font-medium">
+                Number of units
+              </label>
+              <input
+                id="course-units"
+                type="number"
+                min={2}
+                max={12}
+                {...form.register("num_units")}
+                className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
+              />
+              {form.formState.errors.num_units && (
+                <p className="mt-1 text-xs text-rose-600">
+                  {form.formState.errors.num_units.message}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div>
+            <label htmlFor="course-accreditation" className="block text-sm font-medium">
+              Accreditation / Standard Alignment
+            </label>
+            <select
+              id="course-accreditation"
+              {...form.register("accreditation_standard")}
+              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950"
+            >
+              <option value="NEP 2020">NEP 2020</option>
+              <option value="AICTE">AICTE</option>
+              <option value="ABET">ABET</option>
+              <option value="Industry Competency Framework">Industry Competency Framework</option>
+              <option value="AWS Cloud Certification">AWS Cloud Certification</option>
+              <option value="GCP Cloud Certification">GCP Cloud Certification</option>
+            </select>
           </div>
 
           <div className="rounded-xl border border-dashed border-slate-300 p-4 space-y-3 dark:border-slate-700">
@@ -314,13 +357,44 @@ export function NewCoursePage() {
               <Upload className="h-4 w-4 text-indigo-600" />
               Optional: Upload or paste an existing syllabus
             </div>
-            <input
-              type="file"
-              aria-label="Upload syllabus file"
-              accept=".pdf,.docx,.txt,.md"
-              onChange={(e) => setSyllabusFile(e.target.files?.[0] || null)}
-              className="block w-full text-xs text-slate-600 dark:text-slate-300"
-            />
+            <div className="flex flex-wrap items-center gap-3 rounded-lg border border-slate-200 bg-slate-50/70 p-2.5 dark:border-slate-800 dark:bg-slate-950/50">
+              <label
+                htmlFor="syllabus-file-input"
+                className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-indigo-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-indigo-700 shadow-sm transition hover:bg-indigo-50 dark:border-indigo-700 dark:bg-slate-900 dark:text-indigo-300 dark:hover:bg-indigo-950"
+              >
+                <Upload className="h-3.5 w-3.5" />
+                Choose File
+              </label>
+              <input
+                ref={syllabusInputRef}
+                id="syllabus-file-input"
+                type="file"
+                aria-label="Upload syllabus file"
+                accept=".pdf,.docx,.txt,.md"
+                onChange={(e) => setSyllabusFile(e.target.files?.[0] || null)}
+                className="sr-only"
+              />
+              {syllabusFile ? (
+                <div className="flex flex-1 items-center justify-between gap-2 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs dark:border-slate-700 dark:bg-slate-900">
+                  <span className="truncate font-medium text-slate-700 dark:text-slate-200">
+                    {syllabusFile.name}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSyllabusFile(null);
+                      if (syllabusInputRef.current) syllabusInputRef.current.value = "";
+                    }}
+                    className="rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800"
+                    aria-label="Clear syllabus file"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ) : (
+                <span className="text-xs text-slate-500">No file chosen · PDF, DOCX, TXT, or MD</span>
+              )}
+            </div>
             <textarea
               rows={2}
               aria-label="Paste syllabus text"
@@ -353,9 +427,7 @@ export function NewCoursePage() {
                 <span>{DRAFT_MESSAGES[draftMsgIdx]}</span>
               </div>
             ) : (
-              <span className="text-xs text-slate-500">
-                Draft autosaved per user · Course text is processed via Groq Cloud API
-              </span>
+              <span className="text-xs text-slate-500">Draft autosaved per user</span>
             )}
             <button
               type="submit"

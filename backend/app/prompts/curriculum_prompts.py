@@ -36,6 +36,14 @@ def build_units_prompt(
         else ""
     )
     total_hours = course_data["duration_weeks"] * course_data["hours_per_week"]
+    brief = course_data.get("design_brief") or {}
+    brief_unit_count = brief.get("unit_count") or len(brief.get("unit_skeleton") or [])
+    unit_count_rule = (
+        f"2. Generate EXACTLY {brief_unit_count} units (U1..U{brief_unit_count}) matching the design brief. "
+        "If design_brief.units_locked is true, keep the exact unit_skeleton titles and order.\n"
+        if brief_unit_count
+        else "2. If design_brief.units_locked is true, keep the exact unit_skeleton titles and order.\n"
+    )
     return (
         "Stage: Units & Topics.\n"
         f"Course level: {course_data['level']}. Target total hours: {total_hours}.\n"
@@ -50,8 +58,12 @@ def build_units_prompt(
         "Rules:\n"
         "1. Order units strictly from BASICS/FOUNDATIONS (U1) to ADVANCED (last unit), calibrated to "
         f"'{course_data['level']}' level.\n"
-        "2. If design_brief.units_locked is true, keep the exact unit_skeleton titles and order.\n"
-        "3. Every learning outcome must be covered by at least one unit, and total unit hours "
+        f"{unit_count_rule}"
+        "3. Prioritize important, industry-aligned syllabus topics and practical skills grounded in the "
+        "retrieved RAG reference material and web sources (cite matching source_id values in cited_source_ids). "
+        "Ensure all design_brief.target_skills and design_brief.standards_alignment benchmarks are explicitly "
+        "covered across unit topics and subtopics without leaving skill gaps.\n"
+        "4. Every learning outcome must be covered by at least one unit, and total unit hours "
         f"must be close to {total_hours}."
     )
 

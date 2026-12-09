@@ -11,7 +11,6 @@ import {
   RefreshCw,
   Share2,
   Sparkles,
-  Star,
 } from "lucide-react";
 import { apiFetch, getApiBase, getStoredTokens } from "../../api/client";
 import { useToast } from "../../components/ToastContext";
@@ -36,9 +35,7 @@ export function CurriculumViewerPage() {
   const [editingField, setEditingField] = useState(false);
   const [draftDescription, setDraftDescription] = useState("");
   const [shareUrl, setShareUrl] = useState(null);
-  const [rating, setRating] = useState(5);
-  const [feedbackComment, setFeedbackComment] = useState("");
-  const [feedbackSent, setFeedbackSent] = useState(false);
+  const [shareExpiryDays, setShareExpiryDays] = useState(30);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { showToast } = useToast();
@@ -131,10 +128,14 @@ export function CurriculumViewerPage() {
     }
   };
 
-  const handleCreateShareLink = async () => {
+  const handleCreateShareLink = async (daysOverride = shareExpiryDays) => {
     try {
-      const data = await apiFetch(`/courses/${courseId}/share`, { method: "POST" });
-      const full = `${window.location.origin}/share/${data.token}`;
+      const payload = daysOverride ? { expires_in_days: Number(daysOverride) } : { expires_in_days: null };
+      const data = await apiFetch(`/courses/${courseId}/share`, {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+      const full = data.share_url || `${window.location.origin}/share/${data.token}`;
       setShareUrl(full);
       navigator.clipboard?.writeText(full);
       showToast("Share link created and copied!", "success");
@@ -143,22 +144,13 @@ export function CurriculumViewerPage() {
     }
   };
 
-  const handleSubmitFeedback = async (e) => {
-    e.preventDefault();
-    if (!version) return;
+  const handleRevokeShareLinks = async () => {
     try {
-      await apiFetch("/feedback", {
-        method: "POST",
-        body: JSON.stringify({
-          version_id: version.id,
-          rating,
-          comment: feedbackComment,
-        }),
-      });
-      setFeedbackSent(true);
-      showToast("Thank you! Pilot feedback recorded.", "success");
+      await apiFetch(`/courses/${courseId}/share`, { method: "DELETE" });
+      setShareUrl(null);
+      showToast("Share link revoked", "success");
     } catch {
-      showToast("Could not submit feedback", "error");
+      showToast("Failed to revoke share link", "error");
     }
   };
 
@@ -221,14 +213,27 @@ export function CurriculumViewerPage() {
                 <Download className="h-3.5 w-3.5" />
                 DOCX
               </button>
-              <button
-                type="button"
-                onClick={handleCreateShareLink}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900"
-              >
-                <Share2 className="h-3.5 w-3.5" />
-                Share
-              </button>
+              <div className="inline-flex items-center rounded-lg border border-slate-300 bg-white overflow-hidden dark:border-slate-700 dark:bg-slate-900">
+                <select
+                  aria-label="Share link expiration"
+                  value={shareExpiryDays}
+                  onChange={(e) => setShareExpiryDays(Number(e.target.value))}
+                  className="bg-transparent px-2 py-1.5 text-xs font-medium text-slate-600 focus:outline-none dark:text-slate-300"
+                >
+                  <option value={7}>7d</option>
+                  <option value={30}>30d</option>
+                  <option value={90}>90d</option>
+                  <option value={0}>Never</option>
+                </select>
+                <button
+                  type="button"
+                  onClick={() => handleCreateShareLink(shareExpiryDays)}
+                  className="inline-flex items-center gap-1.5 border-l border-slate-300 px-3 py-1.5 text-xs font-semibold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
+                >
+                  <Share2 className="h-3.5 w-3.5" />
+                  Share
+                </button>
+              </div>
               <Link
                 to={`/courses/${courseId}/versions`}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900"
@@ -251,16 +256,57 @@ export function CurriculumViewerPage() {
 
       {shareUrl && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-xs dark:border-indigo-800 dark:bg-indigo-950/50">
-          <span>
-            Read-only share link: <code className="font-mono">{shareUrl}</code>
-          </span>
-          <button
-            type="button"
-            onClick={() => setShareUrl(null)}
-            className="font-semibold text-indigo-700 dark:text-indigo-300"
-          >
-            Dismiss
-          </button>
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <span className="font-medium text-indigo-900 dark:text-indigo-200">Read-only share link:</span>
+            <a
+              href={shareUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="font-mono text-indigo-700 underline break-all dark:text-indigo-300"
+            >
+              {shareUrl}
+            </a>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                navigator.clipboard?.writeText(shareUrl);
+                showToast("Share link copied!", "success");
+              }}
+              className="rounded bg-white px-2.5 py-1 font-semibold text-indigo-700 border border-indigo-200 hover:bg-indigo-100 dark:bg-slate-900 dark:border-indigo-700 dark:text-indigo-300"
+            >
+              Copy
+            </button>
+            {typeof navigator !== "undefined" && typeof navigator.share === "function" && (
+              <button
+                type="button"
+                onClick={() =>
+                  navigator.share({
+                    title: content?.overview?.title || course?.title || "Shared Curriculum",
+                    url: shareUrl,
+                  }).catch(() => {})
+                }
+                className="rounded bg-white px-2.5 py-1 font-semibold text-indigo-700 border border-indigo-200 hover:bg-indigo-100 dark:bg-slate-900 dark:border-indigo-700 dark:text-indigo-300"
+              >
+                Share...
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleRevokeShareLinks}
+              className="rounded bg-white px-2.5 py-1 font-semibold text-rose-600 border border-rose-200 hover:bg-rose-50 dark:bg-slate-900 dark:border-rose-800 dark:text-rose-400"
+            >
+              Revoke
+            </button>
+            <button
+              type="button"
+              onClick={() => setShareUrl(null)}
+              className="font-semibold text-indigo-700 dark:text-indigo-300"
+            >
+              Dismiss
+            </button>
+          </div>
         </div>
       )}
 
@@ -556,57 +602,6 @@ export function CurriculumViewerPage() {
             </div>
           )}
         </>
-      )}
-
-      {content && version && (
-        <form
-          onSubmit={handleSubmitFeedback}
-          className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3 dark:border-slate-800 dark:bg-slate-900"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-sm font-semibold">Educator Pilot Review</h2>
-              <p className="text-xs text-slate-500">
-                Rate relevance, depth, sequencing, and practicality (1–5).
-              </p>
-            </div>
-            <div className="flex items-center gap-1" role="group" aria-label="Rating">
-              {[1, 2, 3, 4, 5].map((n) => (
-                <button
-                  key={n}
-                  type="button"
-                  onClick={() => setRating(n)}
-                  aria-label={`Rate ${n} out of 5`}
-                  className="p-1"
-                >
-                  <Star
-                    className={`h-5 w-5 ${
-                      n <= rating
-                        ? "fill-amber-400 text-amber-400"
-                        : "text-slate-300 dark:text-slate-600"
-                    }`}
-                  />
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <input
-              type="text"
-              value={feedbackComment}
-              onChange={(e) => setFeedbackComment(e.target.value)}
-              placeholder="Optional notes on unit order, depth, or missing topics..."
-              className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-950"
-            />
-            <button
-              type="submit"
-              disabled={feedbackSent}
-              className="rounded-lg bg-indigo-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
-            >
-              {feedbackSent ? "Feedback Saved" : "Submit Rating"}
-            </button>
-          </div>
-        </form>
       )}
 
       {regenModal && (

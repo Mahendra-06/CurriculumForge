@@ -5,14 +5,16 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.auth import router as auth_router
 from app.api.briefs import router as briefs_router
+from app.api.classroom import router as classroom_router
 from app.api.courses import router as courses_router
 from app.api.export_share import router as export_share_router
 from app.api.generation import router as generation_router
 from app.api.health import router as health_router
 from app.api.library import router as library_router
-from app.api.monitoring import router as monitoring_router
+from app.api.studio_tools import router as studio_tools_router
 from app.api.versions import router as versions_router
 from app.core.config import get_settings
+from app.core.database import Base, engine
 from app.core.errors import register_exception_handlers
 from app.core.logging import configure_logging, request_id_ctx
 from app.services.metrics import setup_metrics
@@ -50,6 +52,10 @@ def create_app() -> FastAPI:
         finally:
             request_id_ctx.reset(token)
 
+    Base.metadata.create_all(bind=engine)
+    from app.services.classroom_service import migrate_classrooms_multi_owner
+
+    migrate_classrooms_multi_owner(engine)
     register_exception_handlers(app)
 
     app.include_router(health_router, prefix="/api/v1")
@@ -60,7 +66,8 @@ def create_app() -> FastAPI:
     app.include_router(versions_router, prefix="/api/v1")
     app.include_router(library_router, prefix="/api/v1")
     app.include_router(export_share_router, prefix="/api/v1")
-    app.include_router(monitoring_router, prefix="/api/v1")
+    app.include_router(classroom_router, prefix="/api/v1")
+    app.include_router(studio_tools_router, prefix="/api/v1")
     setup_metrics(app)
     return app
 

@@ -4,8 +4,11 @@ from typing import Any
 from docx import Document
 from docx.enum.table import WD_TABLE_ALIGNMENT
 from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
 from docx.shared import Inches, Pt, RGBColor
 from fpdf import FPDF
+from fpdf.fonts import FontFace
 
 from app.schemas.curriculum import CurriculumContent
 
@@ -47,6 +50,9 @@ def _extract_meta(curriculum: CurriculumContent, brief_json: dict[str, Any] | No
     credits_hours = (brief_json or {}).get("credits_hours") or {}
     learners = (brief_json or {}).get("learners") or {}
     evaluation = (brief_json or {}).get("evaluation") or {}
+    outcomes_sec = (brief_json or {}).get("outcomes_section") or {}
+    standards_val = (outcomes_sec.get("standards_alignment") or {}).get("value") or []
+    standards_str = ", ".join(str(s) for s in standards_val) if isinstance(standards_val, list) else str(standards_val or "")
 
     year_sem = str((identity.get("year_semester") or {}).get("value") or "N/A")
     year_val = "N/A"
@@ -79,6 +85,7 @@ def _extract_meta(curriculum: CurriculumContent, brief_json: dict[str, Any] | No
         "prerequisites": prereqs_str,
         "internal": str((evaluation.get("internal_weight") or {}).get("value") or "30"),
         "external": str((evaluation.get("external_weight") or {}).get("value") or "70"),
+        "standards": standards_str or "Bloom's Taxonomy",
     }
 
 
@@ -123,6 +130,45 @@ def _split_resources(
         e_resources.append("Course digital portal and open educational resources.")
 
     return textbooks, references, e_resources
+
+
+def _shade_docx_cell(cell: Any, hex_fill: str) -> None:
+    """Apply background shading to a python-docx table cell."""
+    tc_pr = cell._tc.get_or_add_tcPr()
+    shd = OxmlElement("w:shd")
+    shd.set(qn("w:val"), "clear")
+    shd.set(qn("w:color"), "auto")
+    shd.set(qn("w:fill"), hex_fill)
+    tc_pr.append(shd)
+
+
+def _style_docx_header_row(row: Any, headers: list[str], hex_fill: str = "005691") -> None:
+    """Style a python-docx table header row with navy fill and bold white text."""
+    for c_i, text in enumerate(headers):
+        cell = row.cells[c_i]
+        _shade_docx_cell(cell, hex_fill)
+        p = cell.paragraphs[0]
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        r = p.add_run(text)
+        r.bold = True
+        r.font.size = Pt(9.5)
+        r.font.color.rgb = RGBColor(255, 255, 255)
+
+
+class _CurriculumPDF(FPDF):
+    """FPDF subclass with consistent syllabus footer."""
+
+    def __init__(self, footer_label: str) -> None:
+        super().__init__()
+        self._footer_label = _latin1_safe(footer_label)
+
+    def footer(self) -> None:
+        self.set_y(-11)
+        self.set_font("Helvetica", "I", 8)
+        self.set_text_color(110, 118, 129)
+        self.cell(self.epw * 0.75, 5, self._footer_label, align="L")
+        self.cell(self.epw * 0.25, 5, f"Page {self.page_no()}/{{nb}}", align="R")
+        self.set_text_color(0, 0, 0)
 
 
 def render_curriculum_docx(
@@ -277,21 +323,33 @@ def render_curriculum_docx(
         row_cursor += 1
 
     # 6. Additional Curriculum Content (Overview, Schedule, Assessments, Projects, Skills)
-    doc.add_heading("Course Overview & Delivery", level=1)
+    footer_p = doc.sections[0].footer.paragraphs[0]
+    footer_p.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+    fr = footer_p.add_run(f"{meta['course_code']} · {ov.title}")
+    fr.font.size = Pt(8.5)
+    fr.font.color.rgb = RGBColor(110, 118, 129)
+
+    h1 = doc.add_heading("Course Overview & Delivery", level=1)
+    for r in h1.runs:
+        r.font.color.rgb = RGBColor(0, 86, 145)
     doc.add_paragraph(
         f"{ov.description}\nTarget Audience: {ov.target_audience} | "
-        f"Duration: {ov.duration_weeks} weeks ({ov.hours_per_week} hrs/week, Total {ov.total_hours} hrs)"
+        f"Delivery: {ov.delivery_mode} | "
+        f"Duration: {ov.duration_weeks} weeks ({ov.hours_per_week} hrs/week, Total {ov.total_hours} hrs)\n"
+        f"Accreditation & Standards Alignment: {meta['standards']}"
     )
 
-    doc.add_heading("Weekly Learning Schedule", level=1)
+    h2 = doc.add_heading("Weekly Learning Schedule", level=1)
+    for r in h2.runs:
+        r.font.color.rgb = RGBColor(0, 86, 145)
     sched_table = doc.add_table(rows=1 + len(curriculum.schedule), cols=4)
     sched_table.style = "Table Grid"
-    for c_i, h in enumerate(["Week", "Topic & Focus", "Activities", "Assessment Due"]):
-        p = sched_table.cell(0, c_i).paragraphs[0]
-        r = p.add_run(h)
-        r.bold = True
-        r.font.size = Pt(9)
+    sched_table.alignment = WD_TABLE_ALIGNMENT.CENTER
+    _style_docx_header_row(sched_table.rows[0], ["Week", "Topic & Focus", "Activities", "Assessment Due"])
     for idx, wk in enumerate(curriculum.schedule, start=1):
+        if idx % 2 == 0:
+            for c_i in range(4):
+                _shade_docx_cell(sched_table.cell(idx, c_i), "F8FAFC")
         sched_table.cell(idx, 0).paragraphs[0].add_run(f"Week {wk.week}").font.size = Pt(9)
         sched_table.cell(idx, 1).paragraphs[0].add_run(
             f"{wk.title}: {', '.join(wk.topics)}"
@@ -299,26 +357,58 @@ def render_curriculum_docx(
         sched_table.cell(idx, 2).paragraphs[0].add_run(", ".join(wk.activities)).font.size = Pt(9)
         sched_table.cell(idx, 3).paragraphs[0].add_run(wk.assessment_due or "-").font.size = Pt(9)
 
-    doc.add_heading("Assessments", level=1)
-    for a in curriculum.assessments:
-        doc.add_paragraph(
-            f"{a.id}: {a.title} ({a.type}, {a.weight}%) — {a.description} "
-            f"[COs: {', '.join(a.outcome_ids)}]",
-            style="List Bullet",
-        )
+    h3 = doc.add_heading("Assessments & Evaluation", level=1)
+    for r in h3.runs:
+        r.font.color.rgb = RGBColor(0, 86, 145)
+    assess_table = doc.add_table(rows=1 + len(curriculum.assessments), cols=4)
+    assess_table.style = "Table Grid"
+    assess_table.alignment = WD_TABLE_ALIGNMENT.CENTER
+    _style_docx_header_row(assess_table.rows[0], ["ID", "Assessment", "Weight", "Description, Rubric & COs"])
+    for idx, a in enumerate(curriculum.assessments, start=1):
+        if idx % 2 == 0:
+            for c_i in range(4):
+                _shade_docx_cell(assess_table.cell(idx, c_i), "F8FAFC")
+        assess_table.cell(idx, 0).paragraphs[0].add_run(a.id).font.size = Pt(9)
+        assess_table.cell(idx, 1).paragraphs[0].add_run(f"{a.title} ({a.type})").font.size = Pt(9)
+        assess_table.cell(idx, 2).paragraphs[0].add_run(f"{a.weight}%").font.size = Pt(9)
+        rubric_str = f" | Rubric: {'; '.join(a.rubric_criteria)}" if a.rubric_criteria else ""
+        assess_table.cell(idx, 3).paragraphs[0].add_run(
+            f"{a.description}{rubric_str} [COs: {', '.join(a.outcome_ids)}]"
+        ).font.size = Pt(9)
 
     if curriculum.exercises_and_projects:
-        doc.add_heading("Exercises & Mini-Projects", level=1)
-        for ep in curriculum.exercises_and_projects:
-            doc.add_paragraph(
-                f"{ep.id} [{ep.kind}]: {ep.title} ({ep.estimated_hours}h) — {ep.description}",
-                style="List Bullet",
-            )
+        h4 = doc.add_heading("Exercises & Mini-Projects", level=1)
+        for r in h4.runs:
+            r.font.color.rgb = RGBColor(0, 86, 145)
+        ep_table = doc.add_table(rows=1 + len(curriculum.exercises_and_projects), cols=4)
+        ep_table.style = "Table Grid"
+        ep_table.alignment = WD_TABLE_ALIGNMENT.CENTER
+        _style_docx_header_row(ep_table.rows[0], ["ID", "Title & Type", "Hours", "Description & Deliverables"])
+        for idx, ep in enumerate(curriculum.exercises_and_projects, start=1):
+            if idx % 2 == 0:
+                for c_i in range(4):
+                    _shade_docx_cell(ep_table.cell(idx, c_i), "F8FAFC")
+            ep_table.cell(idx, 0).paragraphs[0].add_run(ep.id).font.size = Pt(9)
+            ep_table.cell(idx, 1).paragraphs[0].add_run(f"{ep.title} [{ep.kind}]").font.size = Pt(9)
+            ep_table.cell(idx, 2).paragraphs[0].add_run(f"{ep.estimated_hours}h").font.size = Pt(9)
+            deliv = f" | Deliverables: {', '.join(ep.deliverables)}" if ep.deliverables else ""
+            ep_table.cell(idx, 3).paragraphs[0].add_run(f"{ep.description}{deliv}").font.size = Pt(9)
 
     if curriculum.skills:
-        doc.add_heading("Industry Skills", level=1)
-        for skill in curriculum.skills:
-            doc.add_paragraph(f"{skill.name}: {skill.why_it_matters}", style="List Bullet")
+        h5 = doc.add_heading("Industry Skills", level=1)
+        for r in h5.runs:
+            r.font.color.rgb = RGBColor(0, 86, 145)
+        sk_table = doc.add_table(rows=1 + len(curriculum.skills), cols=3)
+        sk_table.style = "Table Grid"
+        sk_table.alignment = WD_TABLE_ALIGNMENT.CENTER
+        _style_docx_header_row(sk_table.rows[0], ["Skill", "Industry Relevance", "Mapped Units"])
+        for idx, skill in enumerate(curriculum.skills, start=1):
+            if idx % 2 == 0:
+                for c_i in range(3):
+                    _shade_docx_cell(sk_table.cell(idx, c_i), "F8FAFC")
+            sk_table.cell(idx, 0).paragraphs[0].add_run(skill.name).font.size = Pt(9)
+            sk_table.cell(idx, 1).paragraphs[0].add_run(skill.why_it_matters).font.size = Pt(9)
+            sk_table.cell(idx, 2).paragraphs[0].add_run(", ".join(skill.unit_ids) or "-").font.size = Pt(9)
 
     buf = io.BytesIO()
     doc.save(buf)
@@ -330,17 +420,17 @@ def render_curriculum_pdf(
     brief_json: dict[str, Any] | None = None,
 ) -> bytes:
     """Render a CurriculumContent object into a structured PDF matching the reference syllabus."""
-    pdf = FPDF()
-    pdf.set_auto_page_break(auto=True, margin=12)
-    pdf.add_page()
-
     meta = _extract_meta(curriculum, brief_json)
     ov = curriculum.overview
+    pdf = _CurriculumPDF(f"{meta['course_code']} | {ov.title}")
+    pdf.alias_nb_pages()
+    pdf.set_auto_page_break(auto=True, margin=15)
+    pdf.add_page()
 
-    # 1. Centered Blue Title
+    # 1. Centered Blue Title (wrapped cleanly)
     pdf.set_font("Helvetica", "B", 13)
     pdf.set_text_color(0, 86, 145)
-    pdf.cell(pdf.epw, 8, _latin1_safe(meta["title"]), align="C", new_x="LMARGIN", new_y="NEXT")
+    pdf.multi_cell(pdf.epw, 7, _latin1_safe(meta["title"]), align="C", new_x="LMARGIN", new_y="NEXT")
     pdf.set_text_color(0, 0, 0)
     pdf.ln(2)
 
@@ -363,7 +453,11 @@ def render_curriculum_pdf(
             for val in row_vals:
                 row.cell(_latin1_safe(val))
 
-    pdf.ln(5)
+    pdf.ln(3)
+    pdf.set_font("Helvetica", "B", 9)
+    pdf.multi_cell(pdf.epw, 5, _latin1_safe(f"Accreditation & Standards Alignment: {meta['standards']}"))
+    pdf.set_font("Helvetica", "", 9)
+    pdf.ln(3)
 
     # 3. Course Outcomes Table
     pdf.set_font("Helvetica", "", 9)
@@ -386,7 +480,11 @@ def render_curriculum_pdf(
             row.cell(_latin1_safe(lo.statement))
             row.cell(_latin1_safe(_BLOOM_TO_LEVEL.get(lo.bloom_level, "L3")), align="CENTER")
 
-    pdf.ln(5)
+    pdf.ln(3)
+    pdf.set_font("Helvetica", "B", 9)
+    pdf.multi_cell(pdf.epw, 5, _latin1_safe(f"Accreditation & Standards Alignment: {meta['standards']}"))
+    pdf.set_font("Helvetica", "", 9)
+    pdf.ln(3)
 
     # 4. Syllabus Table
     with pdf.table(
@@ -413,7 +511,11 @@ def render_curriculum_pdf(
             row.cell(_latin1_safe(body_text))
             row.cell(_latin1_safe(", ".join(unit.outcome_ids)), align="CENTER")
 
-    pdf.ln(5)
+    pdf.ln(3)
+    pdf.set_font("Helvetica", "B", 9)
+    pdf.multi_cell(pdf.epw, 5, _latin1_safe(f"Accreditation & Standards Alignment: {meta['standards']}"))
+    pdf.set_font("Helvetica", "", 9)
+    pdf.ln(3)
 
     # 5. Learning Resources Table
     textbooks, references, e_resources = _split_resources(curriculum, brief_json)
@@ -432,7 +534,11 @@ def render_curriculum_pdf(
             formatted = "\n".join(f"{i}. {item}" for i, item in enumerate(items, start=1))
             table.row().cell(_latin1_safe(formatted))
 
-    pdf.ln(5)
+    pdf.ln(3)
+    pdf.set_font("Helvetica", "B", 9)
+    pdf.multi_cell(pdf.epw, 5, _latin1_safe(f"Accreditation & Standards Alignment: {meta['standards']}"))
+    pdf.set_font("Helvetica", "", 9)
+    pdf.ln(3)
 
     # 6. Additional Generated Curriculum Contents
     def _section_heading(title: str) -> None:
@@ -455,10 +561,13 @@ def render_curriculum_pdf(
     )
     pdf.ln(3)
 
+    hdr_style = FontFace(emphasis="BOLD", color=(255, 255, 255), fill_color=(0, 86, 145))
+
     _section_heading("Weekly Learning Schedule")
     with pdf.table(
         col_widths=(20, 85, 55, 30),
         first_row_as_headings=True,
+        headings_style=hdr_style,
         line_height=5.0,
     ) as table:
         hdr = table.row()
@@ -477,40 +586,56 @@ def render_curriculum_pdf(
     with pdf.table(
         col_widths=(18, 45, 25, 102),
         first_row_as_headings=True,
+        headings_style=hdr_style,
         line_height=5.0,
     ) as table:
         hdr = table.row()
-        for h in ["ID", "Assessment", "Weight", "Description & Mapped COs"]:
+        for h in ["ID", "Assessment", "Weight", "Description, Rubric & Mapped COs"]:
             hdr.cell(_latin1_safe(h), align="CENTER")
         for a in curriculum.assessments:
             row = table.row()
             row.cell(_latin1_safe(a.id), align="CENTER")
             row.cell(_latin1_safe(a.title))
             row.cell(_latin1_safe(f"{a.weight}% ({a.type})"), align="CENTER")
-            row.cell(_latin1_safe(f"{a.description} [COs: {', '.join(a.outcome_ids)}]"))
+            rubric_str = f" | Rubric: {'; '.join(a.rubric_criteria)}" if a.rubric_criteria else ""
+            row.cell(_latin1_safe(f"{a.description}{rubric_str} [COs: {', '.join(a.outcome_ids)}]"))
 
     if curriculum.exercises_and_projects:
         pdf.ln(4)
         _section_heading("Exercises & Mini-Projects")
-        for ep in curriculum.exercises_and_projects:
-            pdf.set_x(pdf.l_margin)
-            pdf.multi_cell(
-                pdf.epw,
-                5,
-                _latin1_safe(
-                    f"* {ep.id} [{ep.kind}]: {ep.title} ({ep.estimated_hours}h) -- {ep.description}"
-                ),
-            )
+        with pdf.table(
+            col_widths=(18, 48, 22, 102),
+            first_row_as_headings=True,
+            headings_style=hdr_style,
+            line_height=5.0,
+        ) as table:
+            hdr = table.row()
+            for h in ["ID", "Title & Type", "Hours", "Description & Deliverables"]:
+                hdr.cell(_latin1_safe(h), align="CENTER")
+            for ep in curriculum.exercises_and_projects:
+                row = table.row()
+                row.cell(_latin1_safe(ep.id), align="CENTER")
+                row.cell(_latin1_safe(f"{ep.title} [{ep.kind}]"))
+                row.cell(_latin1_safe(f"{ep.estimated_hours}h"), align="CENTER")
+                deliv = f" | Deliverables: {', '.join(ep.deliverables)}" if ep.deliverables else ""
+                row.cell(_latin1_safe(f"{ep.description}{deliv}"))
 
     if curriculum.skills:
-        pdf.ln(3)
+        pdf.ln(4)
         _section_heading("Industry Skills")
-        for skill in curriculum.skills:
-            pdf.set_x(pdf.l_margin)
-            pdf.multi_cell(
-                pdf.epw,
-                5,
-                _latin1_safe(f"* {skill.name}: {skill.why_it_matters}"),
-            )
+        with pdf.table(
+            col_widths=(48, 110, 32),
+            first_row_as_headings=True,
+            headings_style=hdr_style,
+            line_height=5.0,
+        ) as table:
+            hdr = table.row()
+            for h in ["Skill", "Industry Relevance", "Units"]:
+                hdr.cell(_latin1_safe(h), align="CENTER")
+            for skill in curriculum.skills:
+                row = table.row()
+                row.cell(_latin1_safe(skill.name))
+                row.cell(_latin1_safe(skill.why_it_matters))
+                row.cell(_latin1_safe(", ".join(skill.unit_ids) or "-"), align="CENTER")
 
     return bytes(pdf.output())

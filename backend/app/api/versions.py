@@ -20,8 +20,6 @@ from app.prompts.curriculum_prompts import (
 from app.schemas.curriculum import ConsistencyReport, CurriculumContent
 from app.services.curriculum_validator import check_curriculum_consistency
 from app.services.groq_client import GroqClient
-from app.services.metrics import LLM_TOKENS_TOTAL
-from app.services.mlflow_tracker import log_regeneration_run
 
 router = APIRouter(tags=["versions"])
 
@@ -233,20 +231,6 @@ async def regenerate_section(
     db.add(version)
     db.commit()
     db.refresh(version)
-
-    LLM_TOKENS_TOTAL.labels(direction="in", model=res.model).inc(res.tokens_in)
-    LLM_TOKENS_TOTAL.labels(direction="out", model=res.model).inc(res.tokens_out)
-    log_regeneration_run(
-        course_id=course.id,
-        target_section=payload.target_section,
-        target_id=payload.target_id,
-        model=res.model,
-        prompt_version=PROMPT_VERSION,
-        tokens_in=res.tokens_in,
-        tokens_out=res.tokens_out,
-        latency_ms=res.latency_ms,
-        consistency_valid=report.valid,
-    )
 
     resp = VersionDetailResponse.model_validate(version)
     resp.consistency = report

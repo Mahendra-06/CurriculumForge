@@ -42,16 +42,3 @@ def test_mlflow_brief_logging(tmp_path: Path, monkeypatch) -> None:
         assert mlflow_db.exists()
     finally:
         get_settings.cache_clear()
-
-
-def test_monitoring_summary_endpoint(client: TestClient) -> None:
-    reg = client.post(
-        "/api/v1/auth/register",
-        json={"email": "mon@example.com", "password": "Password123!", "name": "Monitor"},
-    )
-    headers = {"Authorization": f"Bearer {reg.json()['access_token']}"}
-    res = client.get("/api/v1/monitoring/summary", headers=headers)
-    assert res.status_code == 200
-    data = res.json()
-    assert data["prometheus_endpoint"] == "/metrics"
-    assert "mlflow_experiment" in data

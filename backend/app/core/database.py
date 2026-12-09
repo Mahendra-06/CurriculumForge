@@ -2,6 +2,7 @@ from collections.abc import Generator
 
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
+from sqlalchemy.pool import NullPool
 
 from app.core.config import get_settings
 
@@ -11,12 +12,22 @@ settings = get_settings()
 if settings.sqlite_data_dir is not None:
     settings.sqlite_data_dir.mkdir(parents=True, exist_ok=True)
 
-connect_args = {"check_same_thread": False} if settings.database_url.startswith("sqlite") else {}
+connect_args = {"check_same_thread": False, "timeout": 30} if settings.database_url.startswith("sqlite") else {}
+
+is_file_sqlite = settings.database_url.startswith("sqlite") and ":memory:" not in settings.database_url
+engine_kwargs: dict = {
+    "connect_args": connect_args,
+    "pool_pre_ping": True,
+}
+if is_file_sqlite:
+    engine_kwargs["poolclass"] = NullPool
+else:
+    engine_kwargs["pool_size"] = 30
+    engine_kwargs["max_overflow"] = 60
 
 engine = create_engine(
     settings.database_url,
-    connect_args=connect_args,
-    pool_pre_ping=True,
+    **engine_kwargs,
 )
 
 

@@ -1,4 +1,9 @@
 from app.models.entities import (
+    Classroom,
+    ClassroomCourse,
+    ClassroomFile,
+    ClassroomQuestionBank,
+    ClassroomStudent,
     Course,
     CourseBrief,
     CurriculumVersion,
@@ -7,6 +12,7 @@ from app.models.entities import (
     ReferenceChunk,
     ReferenceDocument,
     RefreshToken,
+    SavedQuestionBank,
     ShareLink,
     User,
 )
@@ -22,4 +28,10 @@ __all__ = [
     "ReferenceChunk",
     "ShareLink",
     "Feedback",
+    "Classroom",
+    "ClassroomFile",
+    "ClassroomQuestionBank",
+    "ClassroomStudent",
+    "ClassroomCourse",
+    "SavedQuestionBank",
 ]

@@ -235,3 +235,124 @@ class CourseBrief(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
     course: Mapped["Course"] = relationship(back_populates="briefs")
+
+
+class Classroom(Base):
+    __tablename__ = "classrooms"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    owner_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    invite_token: Mapped[str] = mapped_column(String(128), unique=True, nullable=False, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    students: Mapped[list["ClassroomStudent"]] = relationship(
+        back_populates="classroom", cascade="all, delete-orphan"
+    )
+    courses: Mapped[list["ClassroomCourse"]] = relationship(
+        back_populates="classroom", cascade="all, delete-orphan"
+    )
+    files: Mapped[list["ClassroomFile"]] = relationship(
+        back_populates="classroom", cascade="all, delete-orphan"
+    )
+    question_banks: Mapped[list["ClassroomQuestionBank"]] = relationship(
+        back_populates="classroom", cascade="all, delete-orphan"
+    )
+
+
+class ClassroomFile(Base):
+    __tablename__ = "classroom_files"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    classroom_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("classrooms.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    filename: Mapped[str] = mapped_column(String(255), nullable=False)
+    content_type: Mapped[str] = mapped_column(String(120), nullable=False, default="application/octet-stream")
+    file_size: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    storage_path: Mapped[str] = mapped_column(String(512), nullable=False)
+    uploaded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    classroom: Mapped["Classroom"] = relationship(back_populates="files")
+
+
+class ClassroomQuestionBank(Base):
+    __tablename__ = "classroom_question_banks"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    classroom_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("classrooms.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    course_title: Mapped[str] = mapped_column(String(255), nullable=False)
+    branch: Mapped[str] = mapped_column(String(120), nullable=False, default="CSE")
+    regulation: Mapped[str] = mapped_column(String(64), nullable=False, default="R23")
+    programme: Mapped[str] = mapped_column(String(120), nullable=False, default="B.Tech")
+    subject_code: Mapped[str] = mapped_column(String(64), nullable=False, default="CRS-101")
+    year_semester: Mapped[str] = mapped_column(String(64), nullable=False, default="III - I")
+    questions_json: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    shared_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    classroom: Mapped["Classroom"] = relationship(back_populates="question_banks")
+
+
+class ClassroomStudent(Base):
+    __tablename__ = "classroom_students"
+    __table_args__ = (UniqueConstraint("classroom_id", "email", name="uq_classroom_student_email"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    classroom_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("classrooms.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(160), nullable=False)
+    email: Mapped[str] = mapped_column(String(255), nullable=False)
+    password_hash: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    joined_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    classroom: Mapped["Classroom"] = relationship(back_populates="students")
+
+
+class ClassroomCourse(Base):
+    __tablename__ = "classroom_courses"
+    __table_args__ = (UniqueConstraint("classroom_id", "course_id", name="uq_classroom_course"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    classroom_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("classrooms.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    course_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("courses.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    shared_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    classroom: Mapped["Classroom"] = relationship(back_populates="courses")
+    course: Mapped["Course"] = relationship()
+
+
+class SavedQuestionBank(Base):
+    __tablename__ = "saved_question_banks"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    owner_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    course_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("courses.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    course_title: Mapped[str] = mapped_column(String(255), nullable=False)
+    unit_id: Mapped[str] = mapped_column(String(64), nullable=False, default="all")
+    unit_label: Mapped[str] = mapped_column(String(255), nullable=False, default="All Units")
+    question_types: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    count_per_unit: Mapped[int] = mapped_column(Integer, nullable=False, default=6)
+    branch: Mapped[str] = mapped_column(String(120), nullable=False, default="CSE")
+    regulation: Mapped[str] = mapped_column(String(64), nullable=False, default="R23")
+    programme: Mapped[str] = mapped_column(String(120), nullable=False, default="B.Tech")
+    subject_code: Mapped[str] = mapped_column(String(64), nullable=False, default="CRS-101")
+    year_semester: Mapped[str] = mapped_column(String(64), nullable=False, default="III - I")
+    questions_json: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    fallback_used: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)

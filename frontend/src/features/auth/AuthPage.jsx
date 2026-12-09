@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { ApiError } from "../../api/client";
 import { useAuth } from "./AuthContext";
 import { useToast } from "../../components/ToastContext";
@@ -19,12 +19,15 @@ const registerSchema = loginSchema.extend({
 
 export function AuthPage() {
   const [mode, setMode] = useState("login");
+  const [accountRole, setAccountRole] = useState("educator");
   const [serverError, setServerError] = useState(null);
   const googleBtnRef = useRef(null);
   const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || "";
   const { login, register: registerUser, loginWithGoogle } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const nextPath = searchParams.get("next");
 
   useEffect(() => {
     if (!googleClientId || !googleBtnRef.current) return;
@@ -36,9 +39,9 @@ export function AuthPage() {
         callback: async (response) => {
           setServerError(null);
           try {
-            await loginWithGoogle(response.credential, mode);
+            const u = await loginWithGoogle(response.credential, mode, accountRole);
             showToast("Signed in with Google!", "success");
-            navigate("/dashboard");
+            navigate(nextPath || (u?.role === "student" ? "/student" : "/dashboard"));
           } catch (err) {
             setServerError(err instanceof ApiError ? err.message : "Google sign-in failed");
           }
@@ -64,7 +67,7 @@ export function AuthPage() {
     script.defer = true;
     script.onload = initGoogle;
     document.body.appendChild(script);
-  }, [googleClientId, loginWithGoogle, mode, navigate, showToast]);
+  }, [accountRole, googleClientId, loginWithGoogle, mode, navigate, nextPath, showToast]);
 
   const loginForm = useForm({ resolver: zodResolver(loginSchema) });
   const registerForm = useForm({ resolver: zodResolver(registerSchema) });
@@ -72,9 +75,9 @@ export function AuthPage() {
   const onLogin = async (values) => {
     setServerError(null);
     try {
-      await login(values.email, values.password);
+      const u = await login(values.email, values.password);
       showToast("Welcome back!", "success");
-      navigate("/dashboard");
+      navigate(nextPath || (u?.role === "student" ? "/student" : "/dashboard"));
     } catch (err) {
       setServerError(err instanceof ApiError ? err.message : "Unable to sign in");
     }
@@ -83,9 +86,9 @@ export function AuthPage() {
   const onRegister = async (values) => {
     setServerError(null);
     try {
-      await registerUser(values.name, values.email, values.password);
+      const u = await registerUser(values.name, values.email, values.password, accountRole);
       showToast("Account created successfully!", "success");
-      navigate("/dashboard");
+      navigate(nextPath || (u?.role === "student" ? "/student" : "/dashboard"));
     } catch (err) {
       setServerError(err instanceof ApiError ? err.message : "Unable to register");
     }
@@ -94,6 +97,29 @@ export function AuthPage() {
   return (
     <div className="mx-auto max-w-md py-10">
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8 dark:border-slate-800 dark:bg-slate-900">
+        <div className="mb-3 flex items-center justify-center gap-2 text-xs">
+          <span className="font-medium text-slate-500">I am a:</span>
+          {[
+            { id: "educator", label: "Educator" },
+            { id: "student", label: "Student" },
+          ].map((r) => (
+            <button
+              key={r.id}
+              type="button"
+              onClick={() => {
+                setAccountRole(r.id);
+                setServerError(null);
+              }}
+              className={`rounded-full px-3 py-1 font-semibold border transition ${
+                accountRole === r.id
+                  ? "border-indigo-600 bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-blue-200"
+                  : "border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-300"
+              }`}
+            >
+              {r.label}
+            </button>
+          ))}
+        </div>
         <div className="flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800">
           <button
             type="button"

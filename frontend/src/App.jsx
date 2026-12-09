@@ -11,8 +11,11 @@ import { NewCoursePage } from "./features/courses/NewCoursePage";
 import { VersionHistoryPage } from "./features/editor/VersionHistoryPage";
 import { GenerationProgressPage } from "./features/generation/GenerationProgressPage";
 import { LibraryPage } from "./features/library/LibraryPage";
-import { MonitoringPage } from "./features/monitoring/MonitoringPage";
 import { SharedCurriculumPage } from "./features/courses/SharedCurriculumPage";
+import { QuestionBankPage } from "./features/tools/QuestionBankPage";
+import { ClassroomPage } from "./features/classroom/ClassroomPage";
+import { ClassroomJoinPage } from "./features/classroom/ClassroomJoinPage";
+import { StudentPortalPage } from "./features/classroom/StudentPortalPage";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -34,6 +37,31 @@ export function App() {
                 <Route path="/" element={<LandingPage />} />
                 <Route path="/auth" element={<AuthPage />} />
                 <Route path="/share/:token" element={<SharedCurriculumPage />} />
+                <Route path="/classroom/join/:inviteToken" element={<ClassroomJoinPage />} />
+                <Route
+                  path="/question-bank"
+                  element={
+                    <ProtectedRoute>
+                      <QuestionBankPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/classroom"
+                  element={
+                    <ProtectedRoute>
+                      <ClassroomPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/student"
+                  element={
+                    <ProtectedRoute>
+                      <StudentPortalPage />
+                    </ProtectedRoute>
+                  }
+                />
                 <Route
                   path="/dashboard"
                   element={
@@ -79,14 +107,6 @@ export function App() {
                   element={
                     <ProtectedRoute>
                       <LibraryPage />
-                    </ProtectedRoute>
-                  }
-                />
-                <Route
-                  path="/monitoring"
-                  element={
-                    <ProtectedRoute>
-                      <MonitoringPage />
                     </ProtectedRoute>
                   }
                 />

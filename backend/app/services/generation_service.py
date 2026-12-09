@@ -132,7 +132,9 @@ def _extract_brief_constraints(brief_json: dict[str, Any] | None) -> dict[str, A
         "programme": (brief_json.get("identity") or {}).get("programme", {}).get("value"),
         "prerequisites": (brief_json.get("learners") or {}).get("prerequisites", {}).get("value", []),
         "target_skills": (brief_json.get("outcomes_section") or {}).get("target_skills", {}).get("value", []),
+        "standards_alignment": (brief_json.get("outcomes_section") or {}).get("standards_alignment", {}).get("value", []),
         "unit_skeleton": units_field.get("value", []),
+        "unit_count": len(units_field.get("value", [])),
         "units_locked": bool(locked_unit_titles),
         "evaluation": {
             "internal_weight": (brief_json.get("evaluation") or {}).get("internal_weight", {}).get("value"),
@@ -238,15 +240,28 @@ async def run_generation_pipeline(
         try:
             from app.services.web_search_service import search_external_sources
 
+            brief_summary = course_data.get("design_brief") or {}
+            standards_list = brief_summary.get("standards_alignment") or []
+            standards_str = " ".join(str(s) for s in standards_list if s).strip() or "NEP 2020 ABET accreditation"
+
             web_query = f"{course_data.get('title', '')} {course_data.get('industry_focus', '')} industry skills syllabus".strip()
+            accred_query = f"{course_data.get('title', '')} {standards_str} accreditation outcomes competencies".strip()
+
             web_hits = await search_external_sources(web_query, max_results=4)
-            for w in web_hits:
+            accred_hits = await search_external_sources(accred_query, max_results=3)
+            seen_urls: set[str] = set()
+            for w in web_hits + accred_hits:
+                url = w.get("url", "")
+                if url and url in seen_urls:
+                    continue
+                if url:
+                    seen_urls.add(url)
                 retrieved_chunks.append(
                     {
                         "source_id": w["source_id"],
                         "document_title": w["title"],
-                        "url": w["url"],
-                        "text": f"[{w['title']} ({w['url']})] {w['snippet']}",
+                        "url": url,
+                        "text": f"[{w['title']} ({url})] {w['snippet']}",
                     }
                 )
         except Exception:
@@ -392,12 +407,48 @@ async def run_generation_pipeline(
             expected_unit_titles=brief_constraints["locked_unit_titles"],
         )
 
-        if not report.valid:
+        # Automatic Industry & Accreditation Gap Audit
+        gap_issues: list[dict[str, Any]] = []
+        brief_summary = course_data.get("design_brief") or {}
+        target_skills = brief_summary.get("target_skills") or []
+        units_blob = " ".join(
+            f"{u.title} {u.summary} "
+            + " ".join(f"{t.title} {' '.join(t.subtopics)}" for t in u.topics)
+            for u in curriculum.units
+        ).lower()
+        missing_skills = [
+            sk for sk in target_skills if isinstance(sk, str) and sk.strip() and sk.strip().lower() not in units_blob
+        ]
+        if missing_skills:
+            gap_issues.append(
+                {
+                    "code": "industry_skill_gap",
+                    "severity": "warning",
+                    "message": f"Cover missing target industry skills in unit topics/subtopics: {', '.join(missing_skills)}",
+                    "path": "units",
+                }
+            )
+        if course_data.get("level") in {"intermediate", "advanced"}:
+            has_higher_bloom = any(
+                o.bloom_level in {"analyze", "evaluate", "create"} for o in curriculum.outcomes
+            )
+            if not has_higher_bloom:
+                gap_issues.append(
+                    {
+                        "code": "bloom_imbalance",
+                        "severity": "warning",
+                        "message": "Include higher-order Bloom outcomes (analyze, evaluate, or create) for intermediate/advanced level.",
+                        "path": "outcomes",
+                    }
+                )
+
+        all_issues = [issue.model_dump() for issue in report.issues] + gap_issues
+        if not report.valid or gap_issues:
             res_repair = await groq_client.chat_json(
                 system_prompt=SYSTEM_GUARDRAIL,
                 user_prompt=build_repair_prompt(
                     assembled,
-                    [issue.model_dump() for issue in report.issues],
+                    all_issues,
                     expected_weeks=course_data["duration_weeks"],
                 ),
                 model=strong_model,
