@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
@@ -18,6 +19,29 @@ from app.services.brief_validator import validate_design_brief
 from app.services.curriculum_validator import check_curriculum_consistency
 from app.services.groq_client import GroqResponse
 from app.services.vector_store import VectorStore, get_vector_store
+from app.services.web_search_service import verify_course_title_exists
+
+
+@pytest.mark.asyncio
+async def test_course_title_verification_accepts_cloud_computing(monkeypatch) -> None:
+    async def _no_search_results(query: str, max_results: int = 5):
+        return []
+
+    monkeypatch.setattr(
+        "app.services.web_search_service.search_external_sources",
+        _no_search_results,
+    )
+
+    valid, reason = await verify_course_title_exists("Cloud Computing")
+    assert valid
+    assert reason == ""
+
+
+@pytest.mark.asyncio
+async def test_course_title_verification_still_rejects_gibberish() -> None:
+    valid, reason = await verify_course_title_exists("bcdfghj")
+    assert not valid
+    assert "valid subject" in reason
 
 
 def _load_fixtures() -> dict:
