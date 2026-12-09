@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Loader2, XCircle } from "lucide-react";
 import { apiFetch, getApiBase, getStoredTokens } from "../../api/client";
 
@@ -19,6 +20,7 @@ export function GenerationProgressPage() {
   const [error, setError] = useState(null);
   const [cancelled, setCancelled] = useState(false);
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     if (!runId || !courseId) return;
@@ -49,6 +51,12 @@ export function GenerationProgressPage() {
             if (payload.stage) setCurrentStage(payload.stage);
             if (payload.message) setStatusMessage(payload.message);
             if (payload.event === "completed") {
+              await Promise.all([
+                queryClient.invalidateQueries({ queryKey: ["courses"] }),
+                queryClient.invalidateQueries({ queryKey: ["courses-for-tools"] }),
+                queryClient.invalidateQueries({ queryKey: ["courses-for-classroom"] }),
+                queryClient.invalidateQueries({ queryKey: ["course", courseId] }),
+              ]);
               navigate(`/courses/${courseId}`, { replace: true });
               return;
             }
@@ -64,6 +72,21 @@ export function GenerationProgressPage() {
         }
       } catch (err) {
         if (err.name !== "AbortError") {
+          try {
+            const c = await apiFetch(`/courses/${courseId}`);
+            if (c?.latest_version_no || c?.status === "ready") {
+              await Promise.all([
+                queryClient.invalidateQueries({ queryKey: ["courses"] }),
+                queryClient.invalidateQueries({ queryKey: ["courses-for-tools"] }),
+                queryClient.invalidateQueries({ queryKey: ["courses-for-classroom"] }),
+                queryClient.invalidateQueries({ queryKey: ["course", courseId] }),
+              ]);
+              navigate(`/courses/${courseId}`, { replace: true });
+              return;
+            }
+          } catch {
+            // fall through to stream error
+          }
           setError("Lost connection to generation stream");
         }
       }
@@ -71,7 +94,7 @@ export function GenerationProgressPage() {
 
     listenStream();
     return () => controller.abort();
-  }, [runId, courseId, navigate]);
+  }, [runId, courseId, navigate, queryClient]);
 
   const handleCancel = async () => {
     if (!runId) return;
