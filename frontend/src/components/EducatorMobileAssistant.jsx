@@ -35,18 +35,18 @@ export function EducatorMobileAssistant() {
         type="button"
         onClick={() => setOpen(true)}
         aria-label="Open Educator AI Assistant"
-        className="md:hidden fixed bottom-20 right-4 z-40 inline-flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-blue-600 via-blue-900 to-rose-900 text-white shadow-lg ring-2 ring-white/50 transition active:scale-95 dark:ring-blue-300/30"
+        className="fixed bottom-20 right-4 md:bottom-6 md:right-6 z-40 inline-flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-blue-600 via-blue-900 to-rose-900 text-white shadow-lg ring-2 ring-white/50 transition hover:scale-105 active:scale-95 dark:ring-blue-300/30"
       >
         <Bot className="h-5 w-5" />
       </button>
 
       {open && (
         <div
-          className="md:hidden fixed inset-0 z-50 flex flex-col justify-end bg-slate-950/50 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex flex-col justify-end md:items-end md:p-6 bg-slate-950/50 md:bg-slate-950/25 backdrop-blur-xs"
           onClick={() => setOpen(false)}
         >
           <div
-            className="max-h-[82vh] w-full rounded-t-2xl border-t border-slate-200 bg-white p-4 shadow-2xl flex flex-col gap-3 dark:border-slate-800 dark:bg-slate-900"
+            className="max-h-[82vh] md:h-[520px] w-full md:max-w-md rounded-t-2xl md:rounded-2xl border-t md:border border-slate-200 bg-white p-4 shadow-2xl flex flex-col gap-3 dark:border-slate-800 dark:bg-slate-900"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between gap-2">
