@@ -2,7 +2,6 @@ import html
 import logging
 import re
 import time
-from difflib import SequenceMatcher
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 
@@ -146,30 +145,12 @@ def is_likely_gibberish(title: str) -> bool:
     return False
 
 
-_EDU_KEYWORDS = {
-    "course",
-    "syllabus",
-    "curriculum",
-    "tutorial",
-    "training",
-    "certification",
-    "bootcamp",
-    "degree",
-    "module",
-    "university",
-    "learn",
-    "study",
-    "workshop",
-    "lecture",
-}
-
-
 async def verify_course_title_exists(
     title: str,
     has_syllabus: bool = False,
     local_hits: list[dict[str, Any]] | None = None,
 ) -> tuple[bool, str]:
-    """Verify via gibberish heuristics, local RAG, and web educational relevance that a title is a real course."""
+    """Use lightweight safeguards without making web availability a prerequisite."""
     if has_syllabus:
         return True, ""
     if is_likely_gibberish(title):
@@ -178,7 +159,6 @@ async def verify_course_title_exists(
             f"Course title '{title}' does not appear to be a valid subject. Please enter a real course title.",
         )
 
-    # Strong match in local ChromaDB library is accepted immediately
     if any(float(h.get("score", 0.0)) >= 0.45 for h in (local_hits or [])):
         return True, ""
 
@@ -186,25 +166,8 @@ async def verify_course_title_exists(
     if not settings.external_search_enabled:
         return True, ""
 
-    hits = await search_external_sources(f"{title} course syllabus", max_results=4)
-    title_words = [w for w in re.findall(r"[a-zA-Z]{3,}", title.lower())]
-    for hit in hits:
-        text = f"{hit.get('title', '')} {hit.get('snippet', '')}".lower()
-        text_words = set(re.findall(r"[a-zA-Z]{3,}", text))
-        has_title_match = (
-            any(
-                w in text or any(SequenceMatcher(None, w, tw).ratio() >= 0.72 for tw in text_words)
-                for w in title_words
-            )
-            if title_words
-            else True
-        )
-        has_edu_keyword = any(kw in text for kw in _EDU_KEYWORDS)
-        if has_title_match and has_edu_keyword:
-            return True, ""
-
-    return (
-        False,
-        f"'{title}' could not be verified as a valid course or training subject. "
-        "Please enter a recognized course title.",
-    )
+    # External search is advisory. Search failures, blocking pages, and
+    # incomplete search indexes must not prevent a legitimate course title
+    # (for example "Cloud Computing") from reaching the brief generator.
+    await search_external_sources(f"{title} course syllabus", max_results=4)
+    return True, ""
