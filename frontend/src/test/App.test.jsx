@@ -28,11 +28,13 @@ describe("Frontend core pages", () => {
     ).toBeInTheDocument();
   });
 
-  it("renders login and register tabs and Google button on AuthPage", () => {
+  it("renders login, register tabs, and role toggle on AuthPage", () => {
     renderWithProviders(<AuthPage />);
+    expect(screen.getByRole("button", { name: /Educator/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Student/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Create account/i })).toBeInTheDocument();
     expect(screen.getByLabelText(/Email/i)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Continue with Google/i })).toBeInTheDocument();
+    expect(screen.getByLabelText(/Password/i)).toBeInTheDocument();
   });
 
   it("renders Stage 1 Quick Brief without validation errors on first load", () => {

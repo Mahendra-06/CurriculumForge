@@ -1,9 +1,6 @@
-import asyncio
 import json
 import logging
 from typing import Any, Literal
-
-logger = logging.getLogger(__name__)
 
 from fastapi import APIRouter, Depends, Form, Response, UploadFile
 from fastapi.params import File
@@ -21,11 +18,12 @@ from app.core.errors import AppError
 from app.core.security import get_current_user
 from app.models import CourseBrief, CurriculumVersion, SavedQuestionBank, User
 from app.models.entities import utcnow
+from app.services.chunking import extract_text_from_bytes
 from app.services.export_service import _latin1_safe
 from app.services.groq_client import GroqClient
-from app.services.chunking import extract_text_from_bytes
 
 router = APIRouter(prefix="/tools", tags=["studio-tools"])
+logger = logging.getLogger(__name__)
 
 
 class QuestionBankRequest(BaseModel):

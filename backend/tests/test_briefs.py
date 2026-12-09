@@ -7,7 +7,6 @@ from sqlalchemy.orm import Session
 from app.api.generation import get_groq_client
 from app.core.database import get_db
 from app.main import create_app
-from app.services.vector_store import VectorStore, get_vector_store
 from app.schemas.brief import BriefDraftRequest, DesignBrief
 from app.schemas.curriculum import CurriculumContent
 from app.services.brief_service import (
@@ -18,6 +17,7 @@ from app.services.brief_service import (
 from app.services.brief_validator import validate_design_brief
 from app.services.curriculum_validator import check_curriculum_consistency
 from app.services.groq_client import GroqResponse
+from app.services.vector_store import VectorStore, get_vector_store
 
 
 def _load_fixtures() -> dict:
