@@ -1,0 +1,179 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 971.7139999999997 1713.0000000000002" width="971.7139999999997" height="1713.0000000000002" style="--bg:#18181B;--fg:#F4F4F5;--line:#71717A;--muted:#A1A1AA;--surface:#27272A;--border:#3F3F46;background:var(--bg)">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap');
+  text { font-family: 'Inter', system-ui, sans-serif; }
+  svg {
+    /* Derived from --bg and --fg (overridable via --line, --accent, etc.) */
+    --_text:          var(--fg);
+    --_text-sec:      var(--muted, color-mix(in srgb, var(--fg) 60%, var(--bg)));
+    --_text-muted:    var(--muted, color-mix(in srgb, var(--fg) 40%, var(--bg)));
+    --_text-faint:    color-mix(in srgb, var(--fg) 25%, var(--bg));
+    --_line:          var(--line, color-mix(in srgb, var(--fg) 50%, var(--bg)));
+    --_arrow:         var(--accent, color-mix(in srgb, var(--fg) 85%, var(--bg)));
+    --_node-fill:     var(--surface, color-mix(in srgb, var(--fg) 3%, var(--bg)));
+    --_node-stroke:   var(--border, color-mix(in srgb, var(--fg) 20%, var(--bg)));
+    --_group-fill:    var(--bg);
+    --_group-hdr:     color-mix(in srgb, var(--fg) 5%, var(--bg));
+    --_inner-stroke:  color-mix(in srgb, var(--fg) 12%, var(--bg));
+    --_key-badge:     color-mix(in srgb, var(--fg) 10%, var(--bg));
+  }
+</style>
+<defs>
+  <marker id="arrowhead" markerWidth="8" markerHeight="5" refX="7" refY="2.5" orient="auto">
+    <polygon points="0 0, 8 2.5, 0 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+  <marker id="arrowhead-start" markerWidth="8" markerHeight="5" refX="1" refY="2.5" orient="auto-start-reverse">
+    <polygon points="8 0, 0 2.5, 8 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+</defs>
+<polyline class="edge" data-from="ROOT" data-to="FE" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="299.063,1008.7750000000002 317.063,1008.7750000000002 317.063,174.05000000000004 335.063,174.05000000000004" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="FE" data-to="FE_AUTH" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="575.6009999999999,160.60000000000005 575.6009999999999,160.60000000000005 575.6009999999999,75.35 556.2524999999999,75.35" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="FE" data-to="FE_COURSE" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="575.6009999999999,174.05000000000004 556.2524999999999,174.05" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="FE" data-to="FE_EDIT" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="575.6009999999999,187.50000000000006 575.6009999999999,187.50000000000006 575.6009999999999,272.75 556.2524999999999,272.75" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="ROOT" data-to="BE" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="299.063,1008.7750000000002 317.063,1008.7750000000002 317.063,568.8500000000001 335.063,568.8500000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="BE" data-to="BE_AUTH" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="513.357,568.8500000000001 534.80475,568.8500000000001 534.80475,371.4500000000001 556.2524999999999,371.4500000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="BE" data-to="BE_GEN" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="513.357,568.8500000000001 534.80475,568.8500000000001 534.80475,470.1500000000001 556.2524999999999,470.1500000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="BE" data-to="BE_VER" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="513.357,568.8500000000001 534.80475,568.8500000000001 534.80475,568.8500000000001 556.2524999999999,568.8500000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="BE" data-to="BE_LIB" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="513.357,568.8500000000001 534.80475,568.8500000000001 534.80475,667.5500000000001 556.2524999999999,667.5500000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="BE" data-to="BE_EXP" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="513.357,568.8500000000001 534.80475,568.8500000000001 534.80475,766.2500000000001 556.2524999999999,766.2500000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="ROOT" data-to="AI" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="299.063,1008.7750000000002 317.063,1008.7750000000002 317.063,1008.7750000000003 335.063,1008.7750000000003" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="AI" data-to="AI_GROQ" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="471.12,1008.7750000000003 513.68625,1008.7750000000003 513.68625,864.9500000000002 556.2524999999999,864.9500000000002" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="AI" data-to="AI_PIPE" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="471.12,1008.7750000000003 513.68625,1008.7750000000003 513.68625,963.6500000000002 556.2524999999999,963.6500000000002" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="AI" data-to="AI_VAL" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="471.12,1008.7750000000003 513.68625,1008.7750000000003 513.68625,1053.9000000000003 556.2524999999999,1053.9000000000003" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="AI" data-to="AI_RAG" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="471.12,1008.7750000000003 513.68625,1008.7750000000003 513.68625,1144.15 556.2524999999999,1144.15" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="ROOT" data-to="DB" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="299.063,1008.7750000000002 317.063,1008.7750000000002 317.063,1313.3250000000003 335.06300000000005,1313.3250000000003" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="DB" data-to="DB_SQL" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="501.50100000000003,1313.3250000000003 528.87675,1313.3250000000003 528.87675,1259.7500000000002 556.2524999999999,1259.7500000000002" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="DB" data-to="DB_DOC" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="501.50100000000003,1313.3250000000003 528.87675,1313.3250000000003 528.87675,1366.9000000000003 556.2524999999999,1366.9000000000003" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="ROOT" data-to="QA" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="299.063,1008.7750000000002 317.063,1008.7750000000002 317.063,1555.8500000000004 335.063,1555.8500000000004" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="QA" data-to="QA_BE" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="488.904,1555.8500000000004 522.57825,1555.8500000000004 522.57825,1457.15 556.2524999999999,1457.15" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="QA" data-to="QA_FE" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="488.904,1555.8500000000004 522.57825,1555.8500000000004 522.57825,1555.8500000000001 556.2524999999999,1555.8500000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="QA" data-to="QA_CI" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="488.904,1555.8500000000004 522.57825,1555.8500000000004 522.57825,1646.1000000000004 556.2524999999999,1646.1000000000004" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<g class="node" data-id="ROOT" data-label="Automated Curriculum Design System
+(Completed Architecture)" data-shape="rectangle">
+  <rect x="40" y="981.8750000000002" width="259.063" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="169.5315" y="1008.7750000000002" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="169.5315" dy="-3.9000000000000012">Automated Curriculum Design System</tspan><tspan x="169.5315" dy="16.900000000000002">(Completed Architecture)</tspan></text>
+</g>
+<g class="node" data-id="FE" data-label="Frontend
+React.js (JS) + Vite + Tailwind CSS" data-shape="rectangle">
+  <rect x="335.063" y="147.15000000000003" width="240.53799999999993" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="455.33199999999994" y="174.05000000000004" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="455.33199999999994" dy="-3.9000000000000012">Frontend</tspan><tspan x="455.33199999999994" dy="16.900000000000002">React.js (JS) + Vite + Tailwind CSS</tspan></text>
+</g>
+<g class="node" data-id="FE_AUTH" data-label="Auth &amp; Shell
+LandingPage, AuthPage, AppLayout
+client.js (JWT auto-refresh)" data-shape="rectangle">
+  <rect x="556.2524999999999" y="40" width="255.35799999999995" height="70.7" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="683.9314999999999" y="75.35" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="683.9314999999999" dy="-12.350000000000001">Auth &amp; Shell</tspan><tspan x="683.9314999999999" dy="16.900000000000002">LandingPage, AuthPage, AppLayout</tspan><tspan x="683.9314999999999" dy="16.900000000000002">client.js (JWT auto-refresh)</tspan></text>
+</g>
+<g class="node" data-id="FE_COURSE" data-label="Courses &amp; Generation
+DashboardPage, NewCoursePage (4-step)
+GenerationProgressPage (Live SSE)" data-shape="rectangle">
+  <rect x="556.2524999999999" y="138.70000000000002" width="291.667" height="70.7" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="702.0859999999999" y="174.05" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="702.0859999999999" dy="-12.350000000000001">Courses &amp; Generation</tspan><tspan x="702.0859999999999" dy="16.900000000000002">DashboardPage, NewCoursePage (4-step)</tspan><tspan x="702.0859999999999" dy="16.900000000000002">GenerationProgressPage (Live SSE)</tspan></text>
+</g>
+<g class="node" data-id="FE_EDIT" data-label="Viewer, History &amp; Library
+CurriculumViewerPage, VersionHistoryPage
+LibraryPage, SharedCurriculumPage" data-shape="rectangle">
+  <rect x="556.2524999999999" y="237.40000000000003" width="306.48699999999997" height="70.7" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="709.4959999999999" y="272.75000000000006" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="709.4959999999999" dy="-12.350000000000001">Viewer, History &amp; Library</tspan><tspan x="709.4959999999999" dy="16.900000000000002">CurriculumViewerPage, VersionHistoryPage</tspan><tspan x="709.4959999999999" dy="16.900000000000002">LibraryPage, SharedCurriculumPage</tspan></text>
+</g>
+<g class="node" data-id="BE" data-label="Backend API
+Python FastAPI (/api/v1)" data-shape="rectangle">
+  <rect x="335.063" y="541.9500000000002" width="178.29399999999998" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="424.21" y="568.8500000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="424.21" dy="-3.9000000000000012">Backend API</tspan><tspan x="424.21" dy="16.900000000000002">Python FastAPI (/api/v1)</tspan></text>
+</g>
+<g class="node" data-id="BE_AUTH" data-label="Auth &amp; Courses
+/auth/* (Argon2id + JWT)
+/courses/* (CRUD + ownership)" data-shape="rectangle">
+  <rect x="556.2524999999999" y="336.1000000000001" width="226.45899999999997" height="70.7" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="669.482" y="371.4500000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="669.482" dy="-12.350000000000001">Auth &amp; Courses</tspan><tspan x="669.482" dy="16.900000000000002">/auth/* (Argon2id + JWT)</tspan><tspan x="669.482" dy="16.900000000000002">/courses/* (CRUD + ownership)</tspan></text>
+</g>
+<g class="node" data-id="BE_GEN" data-label="Generation &amp; SSE
+/courses/{id}/generate
+/runs/{id}/events, /cancel" data-shape="rectangle">
+  <rect x="556.2524999999999" y="434.80000000000007" width="187.92699999999996" height="70.7" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="650.2159999999999" y="470.1500000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="650.2159999999999" dy="-12.350000000000001">Generation &amp; SSE</tspan><tspan x="650.2159999999999" dy="16.900000000000002">/courses/{id}/generate</tspan><tspan x="650.2159999999999" dy="16.900000000000002">/runs/{id}/events, /cancel</tspan></text>
+</g>
+<g class="node" data-id="BE_VER" data-label="Editing &amp; Versions
+/versions, /regenerate
+/restore, /feedback" data-shape="rectangle">
+  <rect x="556.2524999999999" y="533.5000000000001" width="174.58899999999997" height="70.7" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="643.5469999999999" y="568.8500000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="643.5469999999999" dy="-12.350000000000001">Editing &amp; Versions</tspan><tspan x="643.5469999999999" dy="16.900000000000002">/versions, /regenerate</tspan><tspan x="643.5469999999999" dy="16.900000000000002">/restore, /feedback</tspan></text>
+</g>
+<g class="node" data-id="BE_LIB" data-label="RAG Library
+/library/documents
+/library/search" data-shape="rectangle">
+  <rect x="556.2524999999999" y="632.2" width="153.09999999999997" height="70.7" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="632.8024999999999" y="667.5500000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="632.8024999999999" dy="-12.350000000000001">RAG Library</tspan><tspan x="632.8024999999999" dy="16.900000000000002">/library/documents</tspan><tspan x="632.8024999999999" dy="16.900000000000002">/library/search</tspan></text>
+</g>
+<g class="node" data-id="BE_EXP" data-label="Export &amp; Sharing
+/export (PDF &amp; DOCX)
+/share, /public/share/{token}" data-shape="rectangle">
+  <rect x="556.2524999999999" y="730.9000000000001" width="208.67499999999998" height="70.7" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="660.5899999999999" y="766.2500000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="660.5899999999999" dy="-12.350000000000001">Export &amp; Sharing</tspan><tspan x="660.5899999999999" dy="16.900000000000002">/export (PDF &amp; DOCX)</tspan><tspan x="660.5899999999999" dy="16.900000000000002">/share, /public/share/{token}</tspan></text>
+</g>
+<g class="node" data-id="AI" data-label="AI &amp; RAG Engine" data-shape="rectangle">
+  <rect x="335.063" y="990.3250000000003" width="136.05700000000002" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="403.0915" y="1008.7750000000003" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">AI &amp; RAG Engine</text>
+</g>
+<g class="node" data-id="AI_GROQ" data-label="Groq Cloud API
+gpt-oss-20b (fast) &amp; gpt-oss-120b (strong)
+JSON mode + retries/backoff" data-shape="rectangle">
+  <rect x="556.2524999999999" y="829.6000000000001" width="274.62399999999997" height="70.7" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="693.5645" y="864.9500000000002" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="693.5645" dy="-12.350000000000001">Groq Cloud API</tspan><tspan x="693.5645" dy="16.900000000000002">gpt-oss-20b (fast) &amp; gpt-oss-120b (strong)</tspan><tspan x="693.5645" dy="16.900000000000002">JSON mode + retries/backoff</tspan></text>
+</g>
+<g class="node" data-id="AI_PIPE" data-label="6-Stage Pipeline
+overview_outcomes -&gt; units -&gt; schedule
+assessments_projects -&gt; skills_resources -&gt; validate_repair" data-shape="rectangle">
+  <rect x="556.2524999999999" y="928.3000000000002" width="400.59399999999977" height="70.7" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="756.5494999999999" y="963.6500000000002" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="756.5494999999999" dy="-12.350000000000001">6-Stage Pipeline</tspan><tspan x="756.5494999999999" dy="16.900000000000002">overview_outcomes -&gt; units -&gt; schedule</tspan><tspan x="756.5494999999999" dy="16.900000000000002">assessments_projects -&gt; skills_resources -&gt; validate_repair</tspan></text>
+</g>
+<g class="node" data-id="AI_VAL" data-label="Consistency Validator
+Week count, hours, outcome coverage" data-shape="rectangle">
+  <rect x="556.2524999999999" y="1027.0000000000002" width="264.991" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="688.7479999999999" y="1053.9000000000003" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="688.7479999999999" dy="-3.9000000000000012">Consistency Validator</tspan><tspan x="688.7479999999999" dy="16.900000000000002">Week count, hours, outcome coverage</tspan></text>
+</g>
+<g class="node" data-id="AI_RAG" data-label="ChromaDB + Embeddings
+ONNX all-MiniLM-L6-v2 + cosine fallback
+PDF/DOCX/TXT/MD chunking + diversity re-rank" data-shape="rectangle">
+  <rect x="556.2524999999999" y="1108.8000000000002" width="330.1989999999999" height="70.7" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="721.3519999999999" y="1144.15" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="721.3519999999999" dy="-12.350000000000001">ChromaDB + Embeddings</tspan><tspan x="721.3519999999999" dy="16.900000000000002">ONNX all-MiniLM-L6-v2 + cosine fallback</tspan><tspan x="721.3519999999999" dy="16.900000000000002">PDF/DOCX/TXT/MD chunking + diversity re-rank</tspan></text>
+</g>
+<g class="node" data-id="DB" data-label="Persistence &amp; Export" data-shape="rectangle">
+  <rect x="335.06300000000005" y="1294.8750000000002" width="166.438" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="418.28200000000004" y="1313.3250000000003" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Persistence &amp; Export</text>
+</g>
+<g class="node" data-id="DB_SQL" data-label="SQLite3 (WAL Mode) + Alembic
+users, refresh_tokens, courses
+curriculum_versions, generation_runs
+reference_documents, reference_chunks
+share_links, feedback" data-shape="rectangle">
+  <rect x="556.2524999999999" y="1207.5000000000002" width="288.703" height="104.50000000000001" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="700.6039999999999" y="1259.7500000000002" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="700.6039999999999" dy="-29.250000000000004">SQLite3 (WAL Mode) + Alembic</tspan><tspan x="700.6039999999999" dy="16.900000000000002">users, refresh_tokens, courses</tspan><tspan x="700.6039999999999" dy="16.900000000000002">curriculum_versions, generation_runs</tspan><tspan x="700.6039999999999" dy="16.900000000000002">reference_documents, reference_chunks</tspan><tspan x="700.6039999999999" dy="16.900000000000002">share_links, feedback</tspan></text>
+</g>
+<g class="node" data-id="DB_DOC" data-label="Document Renderers
+fpdf2 (PDF) &amp; python-docx (DOCX)" data-shape="rectangle">
+  <rect x="556.2524999999999" y="1340.0000000000002" width="236.833" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="674.669" y="1366.9000000000003" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="674.669" dy="-3.9000000000000012">Document Renderers</tspan><tspan x="674.669" dy="16.900000000000002">fpdf2 (PDF) &amp; python-docx (DOCX)</tspan></text>
+</g>
+<g class="node" data-id="QA" data-label="Verified Quality &amp; CI" data-shape="rectangle">
+  <rect x="335.063" y="1537.4000000000003" width="153.841" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="411.9835" y="1555.8500000000004" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">Verified Quality &amp; CI</text>
+</g>
+<g class="node" data-id="QA_BE" data-label="Backend Checks
+ruff check (0 errors)
+pytest (8/8 passed) + live Groq smoke test" data-shape="rectangle">
+  <rect x="556.2524999999999" y="1421.8000000000002" width="280.552" height="70.7" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="696.5284999999999" y="1457.15" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="696.5284999999999" dy="-12.350000000000001">Backend Checks</tspan><tspan x="696.5284999999999" dy="16.900000000000002">ruff check (0 errors)</tspan><tspan x="696.5284999999999" dy="16.900000000000002">pytest (8/8 passed) + live Groq smoke test</tspan></text>
+</g>
+<g class="node" data-id="QA_FE" data-label="Frontend Checks
+vitest (2/2 passed)
+vite build (passed)" data-shape="rectangle">
+  <rect x="556.2524999999999" y="1520.5000000000002" width="147.913" height="70.7" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="630.209" y="1555.8500000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="630.209" dy="-12.350000000000001">Frontend Checks</tspan><tspan x="630.209" dy="16.900000000000002">vitest (2/2 passed)</tspan><tspan x="630.209" dy="16.900000000000002">vite build (passed)</tspan></text>
+</g>
+<g class="node" data-id="QA_CI" data-label="GitHub Actions
+.github/workflows/ci.yml" data-shape="rectangle">
+  <rect x="556.2524999999999" y="1619.2000000000003" width="179.77599999999995" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="646.1405" y="1646.1000000000004" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="646.1405" dy="-3.9000000000000012">GitHub Actions</tspan><tspan x="646.1405" dy="16.900000000000002">.github/workflows/ci.yml</tspan></text>
+</g>
+</svg>
