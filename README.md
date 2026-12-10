@@ -8,6 +8,9 @@
 
 **CurriculumForge** is a full-stack, AI-powered curriculum engineering, assessment generation, and classroom learning platform. Educators enter course requirements (or upload an existing syllabus) to generate complete, outcome-aligned, versioned curricula grounded in Hybrid RAG—then build university-grade Question Banks, run accreditation gap analyses, and share courses, files, and an AI Study Assistant with students inside dedicated Classrooms.
 
+[![Live Demo](https://img.shields.io/badge/LIVE%20DEMO-CURRICULUMFORGE-557153?style=for-the-badge)](https://curriculumforge.vercel.app)
+[![API Docs](https://img.shields.io/badge/API%20DOCS-SWAGGER-1e3a8a?style=for-the-badge)](https://curriculumforge-api.onrender.com/api/v1/docs)
+
 ---
 
 ## Table of Contents
