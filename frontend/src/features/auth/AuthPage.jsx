@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { ApiError } from "../../api/client";
-import { useAuth } from "./AuthContext";
+import { useAuth, warmUpBackend } from "./AuthContext";
 import { useToast } from "../../components/ToastContext";
 
 const loginSchema = z.object({
@@ -21,7 +21,10 @@ export function AuthPage() {
   const [mode, setMode] = useState("login");
   const [accountRole, setAccountRole] = useState("educator");
   const [serverError, setServerError] = useState(null);
+  const [googleSubmitting, setGoogleSubmitting] = useState(false);
+  const [slowNotice, setSlowNotice] = useState(false);
   const googleBtnRef = useRef(null);
+  const googleInitializedRef = useRef(false);
   const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || "";
   const { login, register: registerUser, loginWithGoogle } = useAuth();
   const { showToast } = useToast();
@@ -29,21 +32,39 @@ export function AuthPage() {
   const [searchParams] = useSearchParams();
   const nextPath = searchParams.get("next");
 
+  const modeRef = useRef(mode);
+  const roleRef = useRef(accountRole);
+  const nextPathRef = useRef(nextPath);
+  const authHandlersRef = useRef({ loginWithGoogle, navigate, showToast });
+  modeRef.current = mode;
+  roleRef.current = accountRole;
+  nextPathRef.current = nextPath;
+  authHandlersRef.current = { loginWithGoogle, navigate, showToast };
+
   useEffect(() => {
-    if (!googleClientId || !googleBtnRef.current) return;
+    warmUpBackend();
+  }, []);
+
+  useEffect(() => {
+    if (!googleClientId || !googleBtnRef.current || googleInitializedRef.current) return;
 
     const initGoogle = () => {
-      if (!window.google?.accounts?.id || !googleBtnRef.current) return;
+      if (!window.google?.accounts?.id || !googleBtnRef.current || googleInitializedRef.current) return;
+      googleInitializedRef.current = true;
       window.google.accounts.id.initialize({
         client_id: googleClientId,
         callback: async (response) => {
           setServerError(null);
+          setGoogleSubmitting(true);
           try {
-            const u = await loginWithGoogle(response.credential, mode, accountRole);
-            showToast("Signed in with Google!", "success");
-            navigate(nextPath || (u?.role === "student" ? "/student" : "/dashboard"));
+            const { loginWithGoogle: doGoogleLogin, navigate: go, showToast: toast } = authHandlersRef.current;
+            const u = await doGoogleLogin(response.credential, modeRef.current, roleRef.current);
+            toast("Signed in with Google!", "success");
+            go(nextPathRef.current || (u?.role === "student" ? "/student" : "/dashboard"));
           } catch (err) {
             setServerError(err instanceof ApiError ? err.message : "Google sign-in failed");
+          } finally {
+            setGoogleSubmitting(false);
           }
         },
       });
@@ -61,16 +82,33 @@ export function AuthPage() {
       return;
     }
 
+    const existingScript = document.querySelector('script[src="https://accounts.google.com/gsi/client"]');
+    if (existingScript) {
+      existingScript.addEventListener("load", initGoogle);
+      return () => existingScript.removeEventListener("load", initGoogle);
+    }
+
     const script = document.createElement("script");
     script.src = "https://accounts.google.com/gsi/client";
     script.async = true;
     script.defer = true;
     script.onload = initGoogle;
     document.body.appendChild(script);
-  }, [accountRole, googleClientId, loginWithGoogle, mode, navigate, nextPath, showToast]);
+  }, [googleClientId]);
 
   const loginForm = useForm({ resolver: zodResolver(loginSchema) });
   const registerForm = useForm({ resolver: zodResolver(registerSchema) });
+  const isAuthBusy =
+    googleSubmitting || loginForm.formState.isSubmitting || registerForm.formState.isSubmitting;
+
+  useEffect(() => {
+    if (!isAuthBusy) {
+      setSlowNotice(false);
+      return;
+    }
+    const timer = setTimeout(() => setSlowNotice(true), 2500);
+    return () => clearTimeout(timer);
+  }, [isAuthBusy]);
 
   const onLogin = async (values) => {
     setServerError(null);
@@ -266,7 +304,17 @@ export function AuthPage() {
 
           <div className="mt-4 flex flex-col items-center">
             {googleClientId ? (
-              <div ref={googleBtnRef} className="w-full flex justify-center" />
+              <div className="relative w-full flex flex-col items-center">
+                <div
+                  ref={googleBtnRef}
+                  className={`w-full flex justify-center ${googleSubmitting ? "pointer-events-none opacity-60" : ""}`}
+                />
+                {googleSubmitting && (
+                  <p className="mt-2 text-xs font-medium text-indigo-600 dark:text-indigo-300">
+                    Signing in with Google...
+                  </p>
+                )}
+              </div>
             ) : (
               <button
                 type="button"
@@ -299,6 +347,11 @@ export function AuthPage() {
               </button>
             )}
           </div>
+          {slowNotice && (
+            <p className="mt-3 text-center text-xs text-slate-500 dark:text-slate-400">
+              Waking up the backend server — first request after idle may take a few seconds...
+            </p>
+          )}
         </div>
       </div>
     </div>

@@ -1,7 +1,15 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { apiFetch, clearStoredTokens, getStoredTokens, setStoredTokens } from "../../api/client";
+import { apiFetch, clearStoredTokens, getApiBase, getStoredTokens, setStoredTokens } from "../../api/client";
 
 const AuthContext = createContext(null);
+
+let warmupStarted = false;
+
+export function warmUpBackend() {
+  if (warmupStarted) return;
+  warmupStarted = true;
+  fetch(`${getApiBase()}/health`, { method: "GET", keepalive: true }).catch(() => {});
+}
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -22,6 +30,7 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     const { access } = getStoredTokens();
     if (!access) {
+      warmUpBackend();
       setLoading(false);
       return;
     }

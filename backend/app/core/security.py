@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 
 import jwt
 from argon2 import PasswordHasher
-from argon2.exceptions import VerifyMismatchError
+from argon2.exceptions import InvalidHashError, VerifyMismatchError
 from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
@@ -14,7 +14,8 @@ from app.core.database import get_db
 from app.core.errors import AppError
 from app.models import User
 
-password_hasher = PasswordHasher()
+# OWASP-recommended Argon2id baseline (fast on low-CPU containers while still verifying older hashes)
+password_hasher = PasswordHasher(time_cost=2, memory_cost=19456, parallelism=1)
 bearer_scheme = HTTPBearer(auto_error=False)
 
 
@@ -25,9 +26,11 @@ def hash_password(password: str) -> str:
 
 def verify_password(password: str, password_hash: str) -> bool:
     """Verify a plaintext password against a stored Argon2id hash."""
+    if not password_hash or password_hash.startswith("!"):
+        return False
     try:
         return password_hasher.verify(password_hash, password)
-    except VerifyMismatchError:
+    except (VerifyMismatchError, InvalidHashError):
         return False
 
 

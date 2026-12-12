@@ -31,11 +31,19 @@ engine = create_engine(
 )
 
 
+_wal_configured = False
+
+
 @event.listens_for(engine, "connect")
 def _set_sqlite_pragma(dbapi_connection, _connection_record) -> None:
+    global _wal_configured
     if settings.database_url.startswith("sqlite"):
         cursor = dbapi_connection.cursor()
-        cursor.execute("PRAGMA journal_mode=WAL;")
+        if not _wal_configured:
+            cursor.execute("PRAGMA journal_mode=WAL;")
+            _wal_configured = True
+        cursor.execute("PRAGMA synchronous=NORMAL;")
+        cursor.execute("PRAGMA busy_timeout=5000;")
         cursor.execute("PRAGMA foreign_keys=ON;")
         cursor.close()
 

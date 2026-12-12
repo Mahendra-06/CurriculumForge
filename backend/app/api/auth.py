@@ -1,6 +1,6 @@
-import secrets
 from datetime import UTC, datetime
 
+import requests as http_requests
 from fastapi import APIRouter, Depends, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -28,6 +28,25 @@ from app.schemas.auth import (
 )
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+
+_google_request = None
+
+
+def _get_google_request():
+    """Return a cached google-auth Request backed by a pooled HTTP session."""
+    global _google_request
+    if _google_request is None:
+        from google.auth.transport import requests as google_requests
+
+        session = http_requests.Session()
+        try:
+            from cachecontrol import CacheControl
+
+            session = CacheControl(session)
+        except ImportError:
+            pass
+        _google_request = google_requests.Request(session=session)
+    return _google_request
 
 
 def _issue_tokens(db: Session, user: User) -> TokenResponse:
@@ -64,8 +83,7 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)) -> TokenRe
         role=payload.role,
     )
     db.add(user)
-    db.commit()
-    db.refresh(user)
+    db.flush()
     return _issue_tokens(db, user)
 
 
@@ -80,13 +98,12 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> TokenResponse
 
 
 def verify_google_id_token(token: str, client_id: str) -> dict:
-    """Verify a Google ID token using google-auth."""
-    from google.auth.transport import requests as google_requests
+    """Verify a Google ID token using google-auth with a cached HTTP session."""
     from google.oauth2 import id_token as google_id_token
 
     return google_id_token.verify_oauth2_token(
         token,
-        google_requests.Request(),
+        _get_google_request(),
         client_id,
     )
 
@@ -131,13 +148,12 @@ def google_login(payload: GoogleLoginRequest, db: Session = Depends(get_db)) -> 
         name = str(claims.get("name") or email.split("@")[0]).strip()[:120]
         user = User(
             email=email,
-            password_hash=hash_password(secrets.token_urlsafe(32)),
+            password_hash="!google-oauth-only",
             name=name,
             role=payload.role,
         )
         db.add(user)
-        db.commit()
-        db.refresh(user)
+        db.flush()
 
     return _issue_tokens(db, user)
 
