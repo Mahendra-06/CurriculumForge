@@ -3,10 +3,7 @@ import threading
 import time
 from datetime import UTC, datetime
 
-import requests as http_requests
 from fastapi import APIRouter, Depends, status
-from google.auth import exceptions as google_exceptions
-from google.auth import transport as google_transport
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -39,64 +36,69 @@ _google_request = None
 _google_request_lock = threading.Lock()
 
 
-class _CachedCertsResponse(google_transport.Response):
-    def __init__(self, status_code: int, headers: dict, data: bytes) -> None:
-        self._status = status_code
-        self._headers = headers
-        self._data = data
-
-    @property
-    def status(self) -> int:
-        return self._status
-
-    @property
-    def headers(self) -> dict:
-        return self._headers
-
-    @property
-    def data(self) -> bytes:
-        return self._data
-
-
-class _CachedGoogleRequest(google_transport.Request):
-    """Pooled google-auth Request with in-memory TTL caching for GET cert fetches."""
-
-    def __init__(self, base_request) -> None:
-        self._base = base_request
-        self._cache: dict[str, tuple[float, int, dict, bytes]] = {}
-        self._lock = threading.Lock()
-
-    def __call__(self, url, method="GET", body=None, headers=None, timeout=10, **kwargs):
-        if method == "GET" and body is None and "certs" in url:
-            now = time.monotonic()
-            with self._lock:
-                cached = self._cache.get(url)
-                if cached and cached[0] > now:
-                    return _CachedCertsResponse(cached[1], cached[2], cached[3])
-            resp = self._base(url, method=method, body=body, headers=headers, timeout=timeout, **kwargs)
-            if resp.status == 200:
-                ttl = 300.0
-                cc = str(resp.headers.get("cache-control", ""))
-                for part in cc.split(","):
-                    part = part.strip().lower()
-                    if part.startswith("max-age="):
-                        try:
-                            ttl = max(30.0, min(3600.0, float(part.split("=", 1)[1])))
-                        except ValueError:
-                            pass
-                with self._lock:
-                    self._cache[url] = (time.monotonic() + ttl, resp.status, dict(resp.headers), resp.data)
-            return resp
-        return self._base(url, method=method, body=body, headers=headers, timeout=timeout, **kwargs)
-
-
 def _get_google_request():
     """Return a cached google-auth Request backed by a pooled HTTP session."""
     global _google_request
     if _google_request is None:
         with _google_request_lock:
             if _google_request is None:
+                import requests as http_requests
+                from google.auth import transport as google_transport
                 from google.auth.transport import requests as google_requests
+
+                class _CachedCertsResponse(google_transport.Response):
+                    def __init__(self, status_code: int, headers: dict, data: bytes) -> None:
+                        self._status = status_code
+                        self._headers = headers
+                        self._data = data
+
+                    @property
+                    def status(self) -> int:
+                        return self._status
+
+                    @property
+                    def headers(self) -> dict:
+                        return self._headers
+
+                    @property
+                    def data(self) -> bytes:
+                        return self._data
+
+                class _CachedGoogleRequest(google_transport.Request):
+                    """Pooled google-auth Request with in-memory TTL caching for GET cert fetches."""
+
+                    def __init__(self, base_request) -> None:
+                        self._base = base_request
+                        self._cache: dict[str, tuple[float, int, dict, bytes]] = {}
+                        self._lock = threading.Lock()
+
+                    def __call__(self, url, method="GET", body=None, headers=None, timeout=10, **kwargs):
+                        if method == "GET" and body is None and "certs" in url:
+                            now = time.monotonic()
+                            with self._lock:
+                                cached = self._cache.get(url)
+                                if cached and cached[0] > now:
+                                    return _CachedCertsResponse(cached[1], cached[2], cached[3])
+                            resp = self._base(url, method=method, body=body, headers=headers, timeout=timeout, **kwargs)
+                            if resp.status == 200:
+                                ttl = 300.0
+                                cc = str(resp.headers.get("cache-control", ""))
+                                for part in cc.split(","):
+                                    part = part.strip().lower()
+                                    if part.startswith("max-age="):
+                                        try:
+                                            ttl = max(30.0, min(3600.0, float(part.split("=", 1)[1])))
+                                        except ValueError:
+                                            pass
+                                with self._lock:
+                                    self._cache[url] = (
+                                        time.monotonic() + ttl,
+                                        resp.status,
+                                        dict(resp.headers),
+                                        resp.data,
+                                    )
+                            return resp
+                        return self._base(url, method=method, body=body, headers=headers, timeout=timeout, **kwargs)
 
                 session = http_requests.Session()
                 _google_request = _CachedGoogleRequest(google_requests.Request(session=session))
@@ -118,7 +120,6 @@ def _assert_role_matches(user: User, requested_role: str | None) -> None:
         return
     expected = _role_label(user.role)
     expected_phrase = _role_article(user.role)
-    selected = _role_label(requested_role)
     selected_phrase = _role_article(requested_role)
     raise AppError(
         "role_mismatch",
@@ -210,14 +211,14 @@ def google_login(payload: GoogleLoginRequest, db: Session = Depends(get_db)) -> 
 
     try:
         claims = verify_google_id_token(payload.id_token, settings.google_client_id)
-    except google_exceptions.TransportError as exc:
-        logger.warning("Google certificate fetch failed: %s", exc)
-        raise AppError(
-            "google_verification_unavailable",
-            "Could not reach Google verification servers. Check server internet/DNS and retry.",
-            status_code=503,
-        ) from exc
     except Exception as exc:
+        if any(cls.__name__ == "TransportError" for cls in type(exc).__mro__):
+            logger.warning("Google certificate fetch failed: %s", exc)
+            raise AppError(
+                "google_verification_unavailable",
+                "Could not reach Google verification servers. Check server internet/DNS and retry.",
+                status_code=503,
+            ) from exc
         detail = str(exc)
         logger.warning("Google ID token verification failed: %s", detail)
         if "recipient" in detail.lower() or "audience" in detail.lower():
