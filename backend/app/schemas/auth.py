@@ -14,6 +14,7 @@ class RegisterRequest(BaseModel):
 class LoginRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=1, max_length=128)
+    role: Literal["educator", "student"] | None = None
 
 
 class RefreshRequest(BaseModel):

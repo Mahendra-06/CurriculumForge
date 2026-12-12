@@ -193,7 +193,7 @@ export function ClassroomJoinPage() {
                   <span className="icon-badge-glass">
                     <Bot className="h-4 w-4" />
                   </span>
-                  Classroom AI Study Assistant (Groq + RAG)
+                  Classroom AI Study Assistant
                 </h2>
                 <button
                   type="button"

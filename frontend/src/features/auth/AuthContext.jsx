@@ -40,10 +40,11 @@ export function AuthProvider({ children }) {
       .finally(() => setLoading(false));
   }, []);
 
-  const login = useCallback(async (email, password) => {
+  const login = useCallback(async (email, password, role) => {
+    const payload = role ? { email, password, role } : { email, password };
     const data = await apiFetch("/auth/login", {
       method: "POST",
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify(payload),
     });
     setStoredTokens(data.access_token, data.refresh_token);
     setUser(data.user);

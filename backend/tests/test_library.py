@@ -96,3 +96,56 @@ def test_web_search_endpoint_with_mock(client: TestClient, monkeypatch) -> None:
     assert data["query"] == "MLOps"
     assert len(data["results"]) == 1
     assert data["results"][0]["url"] == "https://example.org/syllabus"
+
+
+def test_web_search_cloud_fallback_when_duckduckgo_blocked(client: TestClient, monkeypatch) -> None:
+    from app.services import web_search_service
+
+    web_search_service._web_cache.clear()
+
+    async def _blocked_ddg(query: str, max_results: int, timeout: int):
+        return []
+
+    async def _wiki_ok(query: str, max_results: int, timeout: int):
+        return [
+            {
+                "source_id": "web:1",
+                "title": "Computer network — Wikipedia",
+                "url": "https://en.wikipedia.org/wiki/Computer_network",
+                "snippet": "A computer network is a set of computers sharing resources.",
+                "source_type": "web_verified",
+            }
+        ]
+
+    async def _oa_ok(query: str, max_results: int, timeout: int):
+        return [
+            {
+                "source_id": "web:2",
+                "title": "Computer Networks: A Systems Approach",
+                "url": "https://openalex.org/W12345",
+                "snippet": "Elsevier · 2022 · Cited by 500",
+                "source_type": "web_verified",
+            }
+        ]
+
+    async def _ddg_instant_empty(query: str, max_results: int, timeout: int):
+        return []
+
+    monkeypatch.setattr(web_search_service, "_search_duckduckgo_html", _blocked_ddg)
+    monkeypatch.setattr(web_search_service, "_search_wikipedia", _wiki_ok)
+    monkeypatch.setattr(web_search_service, "_search_openalex", _oa_ok)
+    monkeypatch.setattr(web_search_service, "_search_ddg_instant", _ddg_instant_empty)
+
+    reg = client.post(
+        "/api/v1/auth/register",
+        json={"email": "cloudweb@example.com", "password": "Password123!", "name": "Cloud Tester"},
+    )
+    headers = {"Authorization": f"Bearer {reg.json()['access_token']}"}
+
+    res = client.get("/api/v1/library/web-search?q=Computer+networks", headers=headers)
+    assert res.status_code == 200
+    items = res.json()["results"]
+    assert len(items) == 2
+    assert items[0]["source_id"] == "web:1"
+    assert items[1]["source_id"] == "web:2"
+    assert items[0]["url"] == "https://en.wikipedia.org/wiki/Computer_network"

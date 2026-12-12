@@ -117,12 +117,12 @@ export function LibraryPage() {
   const totalResults = searchResults.length + webResults.length;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 animate-fade-up">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Reference Library</h1>
-          <p className="text-sm text-slate-600 dark:text-slate-400">
-            Upload licensed syllabi, industry standards, and textbooks to ground AI curriculum generation with RAG.
+          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight">Reference Library</h1>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+            Upload licensed syllabi, industry standards, and textbooks to ground AI curriculum generation in your own course materials.
           </p>
         </div>
         <div className="inline-flex items-center gap-2 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-medium text-indigo-700 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300">
@@ -287,8 +287,8 @@ export function LibraryPage() {
 
           <div className="flex flex-wrap gap-2 text-xs">
             {[
-              { id: "hybrid", label: "Hybrid (Local + Web)" },
-              { id: "local", label: "Local ChromaDB" },
+              { id: "hybrid", label: "Hybrid (Library + Web)" },
+              { id: "local", label: "Your Library" },
               { id: "web", label: "Live Web" },
             ].map((m) => (
               <button
@@ -328,7 +328,7 @@ export function LibraryPage() {
             {!hasSearched ? (
               <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 py-8 text-center text-xs text-slate-500 dark:border-slate-800">
                 <Search className="h-5 w-5 text-slate-400 mb-1.5" />
-                <p>Search your indexed library and live web sources to preview RAG context.</p>
+                <p>Search your indexed library and live web sources to preview relevant reference material.</p>
               </div>
             ) : searching ? (
               <div className="flex items-center justify-center py-8 text-xs text-slate-500 gap-2">
@@ -337,7 +337,7 @@ export function LibraryPage() {
               </div>
             ) : totalResults === 0 ? (
               <p className="py-6 text-center text-xs text-slate-500">
-                No matching chunks or web results found for "{searchQuery}".
+                No matching library excerpts or web results found for "{searchQuery}".
               </p>
             ) : (
               <>
@@ -352,7 +352,7 @@ export function LibraryPage() {
                         {r.document_title}
                       </span>
                       <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-medium text-indigo-700 dark:bg-indigo-900 dark:text-indigo-200">
-                        Local RAG · {r.license}
+                        Library · {r.license}
                       </span>
                     </div>
                     <p className="mt-1.5 leading-relaxed text-slate-600 dark:text-slate-300">{r.text}</p>
@@ -420,7 +420,7 @@ export function LibraryPage() {
                       <span className="rounded bg-slate-100 px-2 py-0.5 capitalize dark:bg-slate-800">{d.level}</span>
                       <span className="rounded bg-slate-100 px-2 py-0.5 dark:bg-slate-800">{d.license}</span>
                       {typeof d.chunk_count === "number" && (
-                        <span className="text-slate-400">· {d.chunk_count} chunks</span>
+                        <span className="text-slate-400">· {d.chunk_count} sections</span>
                       )}
                     </div>
                   </div>

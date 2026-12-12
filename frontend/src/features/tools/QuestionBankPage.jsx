@@ -176,10 +176,10 @@ export function QuestionBankPage() {
   })();
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 animate-fade-up">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">AI Question Bank &amp; Quiz Generator</h1>
-        <p className="text-sm text-slate-600 dark:text-slate-400">
+        <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight">AI Question Bank &amp; Quiz Generator</h1>
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
           Generate unit-wise Part A (2M) &amp; Part B (10M) university question banks tagged by Bloom&apos;s level (L1–L6) and Course Outcomes.
         </p>
       </div>

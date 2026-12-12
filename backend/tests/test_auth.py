@@ -114,5 +114,70 @@ def test_google_login_flow(client: TestClient, monkeypatch) -> None:
         )
         assert second.status_code == 200
         assert second.json()["user"]["id"] == data1["user"]["id"]
+
+        # Google login with mismatched role is rejected
+        mismatch_google = client.post(
+            "/api/v1/auth/google",
+            json={
+                "id_token": "valid-google-id-token-value-123456",
+                "mode": "login",
+                "role": "student",
+            },
+        )
+        assert mismatch_google.status_code == 403
+        assert mismatch_google.json()["code"] == "role_mismatch"
     finally:
         get_settings.cache_clear()
+
+
+def test_role_isolation_on_manual_login_and_register(client: TestClient) -> None:
+    ed_reg = client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "prof@example.com",
+            "password": "StrongPassword123",
+            "name": "Prof",
+            "role": "educator",
+        },
+    )
+    assert ed_reg.status_code == 201
+
+    st_reg = client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "student@example.com",
+            "password": "StrongPassword123",
+            "name": "Student",
+            "role": "student",
+        },
+    )
+    assert st_reg.status_code == 201
+
+    # Educator email cannot sign in via Student toggle
+    bad_student_login = client.post(
+        "/api/v1/auth/login",
+        json={"email": "prof@example.com", "password": "StrongPassword123", "role": "student"},
+    )
+    assert bad_student_login.status_code == 403
+    assert bad_student_login.json()["code"] == "role_mismatch"
+
+    # Student email cannot sign in via Educator toggle
+    bad_educator_login = client.post(
+        "/api/v1/auth/login",
+        json={"email": "student@example.com", "password": "StrongPassword123", "role": "educator"},
+    )
+    assert bad_educator_login.status_code == 403
+    assert bad_educator_login.json()["code"] == "role_mismatch"
+
+    # Duplicate register across roles is blocked clearly
+    cross_reg = client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "prof@example.com",
+            "password": "StrongPassword123",
+            "name": "Prof As Student",
+            "role": "student",
+        },
+    )
+    assert cross_reg.status_code == 409
+    assert cross_reg.json()["code"] == "email_taken"

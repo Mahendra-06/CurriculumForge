@@ -185,27 +185,49 @@ export function NewCoursePage() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Design a New Curriculum</h1>
-        <p className="text-sm text-slate-600 dark:text-slate-400">
-          Stage {stage} of 3 —{" "}
-          {stage === 1
-            ? "Quick brief (enter a title and let AI draft the rest)"
-            : stage === 2
-              ? "Review & refine the AI Design Brief"
-              : "Final review & generate curriculum"}
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight">Design a New Curriculum</h1>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+            Stage {stage} of 3 —{" "}
+            {stage === 1
+              ? "Quick brief (enter a title and let AI draft the rest)"
+              : stage === 2
+                ? "Review & refine the AI Design Brief"
+                : "Final review & generate curriculum"}
+          </p>
+        </div>
       </div>
 
-      <div className="flex gap-2" aria-label="Wizard progress">
-        {[1, 2, 3].map((n) => (
-          <div
-            key={n}
-            className={`h-2 flex-1 rounded-full ${
-              n <= stage ? "bg-indigo-600" : "bg-slate-200 dark:bg-slate-800"
-            }`}
-          />
-        ))}
+      <div className="grid grid-cols-3 gap-2.5" aria-label="Wizard progress">
+        {[
+          { n: 1, title: "1. Requirements" },
+          { n: 2, title: "2. Design Brief" },
+          { n: 3, title: "3. Generate" },
+        ].map((step) => {
+          const active = step.n === stage;
+          const done = step.n < stage;
+          return (
+            <div key={step.n} className="space-y-1.5">
+              <div
+                className={`h-2 rounded-full transition-colors ${
+                  done || active ? "bg-indigo-600" : "bg-slate-200 dark:bg-slate-800"
+                }`}
+              />
+              <div
+                className={`text-[11px] font-semibold ${
+                  active
+                    ? "text-blue-800 dark:text-blue-300"
+                    : done
+                      ? "text-slate-700 dark:text-slate-300"
+                      : "text-slate-400 dark:text-slate-500"
+                }`}
+              >
+                {step.title}
+              </div>
+            </div>
+          );
+        })}
       </div>
 
       {stage === 1 && (

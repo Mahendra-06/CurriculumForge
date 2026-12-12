@@ -259,18 +259,18 @@ export function ClassroomPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 animate-fade-up">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Classrooms</h1>
-          <p className="text-sm text-slate-600 dark:text-slate-400">
-            Create classrooms, invite students via link, and share prepared courses &amp; files.
+          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight">Classrooms</h1>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+            Create classrooms, invite students via link, and share prepared courses, question banks &amp; files.
           </p>
         </div>
         <button
           type="button"
           onClick={() => setShowCreateForm((v) => !v)}
-          className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white"
+          className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white"
         >
           <Plus className="h-4 w-4" />
           {classrooms.length === 0 ? "Create Classroom" : "Create Another Classroom"}

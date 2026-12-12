@@ -41,7 +41,7 @@ export function App() {
                 <Route
                   path="/question-bank"
                   element={
-                    <ProtectedRoute>
+                    <ProtectedRoute allowedRoles={["educator", "admin"]}>
                       <QuestionBankPage />
                     </ProtectedRoute>
                   }
@@ -49,7 +49,7 @@ export function App() {
                 <Route
                   path="/classroom"
                   element={
-                    <ProtectedRoute>
+                    <ProtectedRoute allowedRoles={["educator", "admin"]}>
                       <ClassroomPage />
                     </ProtectedRoute>
                   }
@@ -57,7 +57,7 @@ export function App() {
                 <Route
                   path="/student"
                   element={
-                    <ProtectedRoute>
+                    <ProtectedRoute allowedRoles={["student"]}>
                       <StudentPortalPage />
                     </ProtectedRoute>
                   }
@@ -65,7 +65,7 @@ export function App() {
                 <Route
                   path="/dashboard"
                   element={
-                    <ProtectedRoute>
+                    <ProtectedRoute allowedRoles={["educator", "admin"]}>
                       <DashboardPage />
                     </ProtectedRoute>
                   }
@@ -73,7 +73,7 @@ export function App() {
                 <Route
                   path="/courses/new"
                   element={
-                    <ProtectedRoute>
+                    <ProtectedRoute allowedRoles={["educator", "admin"]}>
                       <NewCoursePage />
                     </ProtectedRoute>
                   }
@@ -81,7 +81,7 @@ export function App() {
                 <Route
                   path="/courses/:courseId"
                   element={
-                    <ProtectedRoute>
+                    <ProtectedRoute allowedRoles={["educator", "admin"]}>
                       <CurriculumViewerPage />
                     </ProtectedRoute>
                   }
@@ -89,7 +89,7 @@ export function App() {
                 <Route
                   path="/courses/:courseId/generate/:runId"
                   element={
-                    <ProtectedRoute>
+                    <ProtectedRoute allowedRoles={["educator", "admin"]}>
                       <GenerationProgressPage />
                     </ProtectedRoute>
                   }
@@ -97,7 +97,7 @@ export function App() {
                 <Route
                   path="/courses/:courseId/versions"
                   element={
-                    <ProtectedRoute>
+                    <ProtectedRoute allowedRoles={["educator", "admin"]}>
                       <VersionHistoryPage />
                     </ProtectedRoute>
                   }
@@ -105,7 +105,7 @@ export function App() {
                 <Route
                   path="/library"
                   element={
-                    <ProtectedRoute>
+                    <ProtectedRoute allowedRoles={["educator", "admin"]}>
                       <LibraryPage />
                     </ProtectedRoute>
                   }

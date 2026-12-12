@@ -90,11 +90,11 @@ export function StudentPortalPage() {
   const history = activeClassroom ? qaByClassroom[activeClassroom.id] || [] : [];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 animate-fade-up">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">Student Classroom Portal</h1>
-        <p className="text-sm text-slate-600 dark:text-slate-400">
-          Join your educator&apos;s classroom, access shared courses &amp; files, and ask the Groq + RAG AI Study Assistant.
+        <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight">Student Classroom Portal</h1>
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+          Join your educator&apos;s classroom, access shared courses, question banks &amp; files, and ask the AI Study Assistant.
         </p>
       </div>
 
@@ -187,7 +187,7 @@ export function StudentPortalPage() {
                   <span className="icon-badge-glass">
                     <Bot className="h-4 w-4" />
                   </span>
-                  AI Study Assistant — {activeClassroom.name} (Groq + RAG)
+                  AI Study Assistant — {activeClassroom.name}
                 </h2>
                 <button
                   type="button"

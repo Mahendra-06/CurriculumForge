@@ -35,9 +35,11 @@ export function EducatorMobileAssistant() {
         type="button"
         onClick={() => setOpen(true)}
         aria-label="Open Educator AI Assistant"
-        className="fixed bottom-20 right-4 md:bottom-6 md:right-6 z-40 inline-flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-blue-600 via-blue-900 to-rose-900 text-white shadow-lg ring-2 ring-white/50 transition hover:scale-105 active:scale-95 dark:ring-blue-300/30"
+        title="AI Teaching Assistant"
+        className="fixed bottom-20 right-4 md:bottom-6 md:right-6 z-40 inline-flex h-12 items-center gap-2 rounded-full bg-gradient-to-br from-blue-600 via-blue-900 to-rose-900 px-3.5 md:px-4 text-white shadow-xl ring-2 ring-white/50 transition hover:scale-105 active:scale-95 dark:ring-blue-300/30"
       >
         <Bot className="h-5 w-5" />
+        <span className="hidden sm:inline text-xs font-semibold tracking-wide">AI Assistant</span>
       </button>
 
       {open && (
